@@ -20,7 +20,7 @@ export type Part = {
 };
 export type PartEvent = { id: number; part_id: number; action: string; details: string | null; user_id: string | null; created_at: string };
 
-export type Lookup = { oem: string; name: string | null; compatible: string[]; source: string; warning?: string };
+export type Lookup = { oem: string; name: string | null; compatible: string[]; suggestions?: string[]; source: string; warning?: string };
 
 export async function lookupOem(oem: string, force = false): Promise<Lookup> {
   const { data, error } = await supabase.functions.invoke("lookup-oem", { body: { oem, force } });
