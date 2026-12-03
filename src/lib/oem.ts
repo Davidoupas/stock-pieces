@@ -63,6 +63,8 @@ const GROUPS: [RegExp, string][] = [
   [/^8[4-9]/, "Électronique / multimédia / équipements"], [/^9[0-9]/, "Sièges / habillage intérieur"],
 ];
 
+const SHOW_FAMILY = false;
+
 export function normalize(input: string): string {
   const s = input.toUpperCase().replace(/[^A-Z0-9]/g, "");
   // Mercedes : A + 10 chiffres (parfois suivi d'un code couleur ou de 4 chiffres variante)
@@ -81,7 +83,8 @@ export function decode(input: string): Decoded {
   const m = oem.match(/^A(\d{3})(\d{3})(\d{2})(\d{2})$/);
   if (!m) return { oem, pretty: oem };
   const [, code, grp, a, b] = m;
-  const family = GROUPS.find(([re]) => re.test(grp))?.[1];
+  // La famille déduite du groupe de construction n'est pas fiable : on ne l'affiche pas.
+  const family: string | undefined = SHOW_FAMILY ? GROUPS.find(([re]) => re.test(grp))?.[1] : undefined;
   return { oem, pretty: `A ${code} ${grp} ${a} ${b}`, code, designedFor: SERIES[code], family };
 }
 
