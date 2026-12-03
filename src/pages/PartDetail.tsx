@@ -1,0 +1,149 @@
+import { useEffect, useState } from "react";
+import type { Nav } from "../App";
+import { useVehicles, vehicleLabel } from "../components/VehiclePicker";
+import { euro } from "../lib/oem";
+import { uploadPhoto } from "../lib/photo";
+import { photoUrls, supabase, type Part, type PartEvent } from "../lib/supabase";
+
+type Ev = PartEvent & { user: { full_name: string } | null };
+
+export function PartDetail({ nav, id }: { nav: Nav; id: number }) {
+  const [part, setPart] = useState<Part | null>(null);
+  const [events, setEvents] = useState<Ev[]>([]);
+  const [photo, setPhoto] = useState<string | null>(null);
+  const [edit, setEdit] = useState(false);
+  const [form, setForm] = useState<Partial<Part>>({});
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const { vehicles } = useVehicles();
+
+  const load = async () => {
+    const { data } = await supabase.from("parts").select("*").eq("id", id).maybeSingle();
+    const p = data as Part | null;
+    setPart(p);
+    if (p) setForm(p);
+    if (p?.photo_path) setPhoto((await photoUrls([p.photo_path]))[p.photo_path] ?? null); else setPhoto(null);
+    const { data: ev } = await supabase.from("part_events")
+      .select("*, user:profiles!user_id(full_name)").eq("part_id", id).order("created_at", { ascending: false });
+    setEvents((ev as Ev[]) ?? []);
+  };
+  useEffect(() => { load(); }, [id]);
+
+  if (!part) return <div className="muted">Chargement…</div>;
+  const vehicle = vehicles.find((v) => v.id === part.vehicle_id);
+
+  const update = async (patch: Partial<Part>) => {
+    setBusy(true); setErr(null);
+    const { error } = await supabase.from("parts").update(patch).eq("id", id);
+    setBusy(false);
+    if (error) setErr(error.message); else { setEdit(false); load(); }
+  };
+
+  const saveEdit = () => {
+    const value = Number(String(form.value ?? "").replace(",", "."));
+    if (isNaN(value) || value < 0) { setErr("Valeur invalide."); return; }
+    update({
+      name: form.name, value, quantity: form.quantity, condition: form.condition,
+      location: form.location || null, notes: form.notes || null, vehicle_id: form.vehicle_id ?? null,
+    });
+  };
+
+  const replacePhoto = async (f: File | undefined) => {
+    if (!f) return;
+    setBusy(true);
+    try {
+      const path = await uploadPhoto(f, part.oem_number);
+      if (part.photo_path) await supabase.storage.from("photos").remove([part.photo_path]);
+      await update({ photo_path: path });
+    } catch (e) { setErr((e as Error).message); }
+    setBusy(false);
+  };
+
+  const remove = async () => {
+    if (!confirm("Supprimer définitivement cette pièce et son historique ?")) return;
+    if (part.photo_path) await supabase.storage.from("photos").remove([part.photo_path]);
+    await supabase.from("parts").delete().eq("id", id);
+    nav({ name: "stock" });
+  };
+
+  return (
+    <>
+      <button className="link" onClick={() => nav({ name: "stock" })}>← Stock</button>
+
+      <label className="photo-input big">
+        {photo ? <img src={photo} alt={part.name} /> : <span>Ajouter une photo</span>}
+        <input type="file" accept="image/*" capture="environment" hidden onChange={(e) => replacePhoto(e.target.files?.[0])} />
+      </label>
+
+      {!edit ? (
+        <div className="card">
+          <h2>{part.name}</h2>
+          <div className="mono">{part.oem_number}</div>
+          {part.designed_for && <div className="pill">Conçue pour : {part.designed_for}</div>}
+          <div className="kv">
+            <span>Valeur</span><b>{euro(Number(part.value))}{part.quantity > 1 ? ` × ${part.quantity}` : ""}</b>
+            <span>État</span><b>{part.condition}</b>
+            <span>Emplacement</span><b>{part.location ?? "—"}</b>
+            <span>Véhicule d'origine</span><b>{vehicle ? vehicleLabel(vehicle) : "—"}</b>
+            <span>Statut</span><b>{part.status === "en_stock" ? "En stock" : part.status === "vendu" ? "Vendue" : "Sortie"}</b>
+          </div>
+          {part.notes && <p>{part.notes}</p>}
+          {part.compatible.length > 0 && (
+            <details>
+              <summary>{part.compatible.length} véhicules compatibles</summary>
+              <ul className="compat">{part.compatible.map((c) => <li key={c}>{c}</li>)}</ul>
+            </details>
+          )}
+          <div className="row">
+            <button className="btn" onClick={() => setEdit(true)}>Modifier</button>
+            {part.status === "en_stock" ? (
+              <>
+                <button className="btn primary" disabled={busy} onClick={() => update({ status: "vendu" })}>Vendue</button>
+                <button className="btn" disabled={busy} onClick={() => update({ status: "sorti" })}>Sortie</button>
+              </>
+            ) : (
+              <button className="btn" disabled={busy} onClick={() => update({ status: "en_stock" })}>Remettre en stock</button>
+            )}
+          </div>
+        </div>
+      ) : (
+        <div className="card">
+          <label>Nom<input value={form.name ?? ""} onChange={(e) => setForm({ ...form, name: e.target.value })} /></label>
+          <div className="row">
+            <label>Valeur (€)<input inputMode="decimal" value={String(form.value ?? "")} onChange={(e) => setForm({ ...form, value: e.target.value as unknown as number })} /></label>
+            <label>Quantité<input inputMode="numeric" value={form.quantity ?? 1} onChange={(e) => setForm({ ...form, quantity: Number(e.target.value.replace(/\D/g, "")) || 0 })} /></label>
+          </div>
+          <div className="seg">
+            {(["A", "B", "C", "HS"] as const).map((c) => (
+              <button key={c} className={form.condition === c ? "on" : ""} onClick={() => setForm({ ...form, condition: c })}>{c}</button>
+            ))}
+          </div>
+          <label>Emplacement<input value={form.location ?? ""} onChange={(e) => setForm({ ...form, location: e.target.value })} /></label>
+          <label>Véhicule d'origine
+            <select value={form.vehicle_id ?? ""} onChange={(e) => setForm({ ...form, vehicle_id: e.target.value ? Number(e.target.value) : null })}>
+              <option value="">— Aucun —</option>
+              {vehicles.map((v) => <option key={v.id} value={v.id}>{vehicleLabel(v)}</option>)}
+            </select>
+          </label>
+          <label>Remarques<textarea rows={2} value={form.notes ?? ""} onChange={(e) => setForm({ ...form, notes: e.target.value })} /></label>
+          <div className="row">
+            <button className="btn" onClick={() => { setEdit(false); setForm(part); }}>Annuler</button>
+            <button className="btn primary" disabled={busy} onClick={saveEdit}>Enregistrer</button>
+          </div>
+          <button className="btn danger" onClick={remove}>Supprimer la pièce</button>
+        </div>
+      )}
+      {err && <div className="notice">{err}</div>}
+
+      <h3>Historique</h3>
+      <div className="list">
+        {events.map((e) => (
+          <div key={e.id} className="event">
+            <b>{e.action}</b> · {e.user?.full_name ?? "?"} · <span className="muted">{new Date(e.created_at).toLocaleString("fr-BE", { dateStyle: "short", timeStyle: "short" })}</span>
+            {e.details && <div className="muted small">{e.details}</div>}
+          </div>
+        ))}
+      </div>
+    </>
+  );
+}
