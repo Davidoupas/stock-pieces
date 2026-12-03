@@ -33,6 +33,8 @@ export function AddPart({ nav, currentVehicle, setCurrentVehicle }: Props) {
   const [saving, setSaving] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const { vehicles, reload } = useVehicles();
+  const [reading, setReading] = useState<string | null>(null);
+  const [candidates, setCandidates] = useState<string[]>([]);
 
   useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
 
@@ -68,6 +70,25 @@ export function AddPart({ nav, currentVehicle, setCurrentVehicle }: Props) {
     setPreview(f ? URL.createObjectURL(f) : null);
   };
 
+  // Photo de l'étiquette : lit le code-barres ou le numéro imprimé, puis lance la recherche.
+  // La photo est gardée comme photo de la pièce.
+  const fromLabelPhoto = async (f: File | null) => {
+    if (!f) return;
+    pickPhoto(f);
+    setCandidates([]);
+    setReading("Analyse de la photo…");
+    try {
+      const { readLabel } = await import("../lib/ocr");
+      const found = await readLabel(f, setReading);
+      setReading(null);
+      if (found.length === 1) identify(found[0]);
+      else if (found.length > 1) setCandidates(found);
+      else setReading("Aucun numéro lu sur la photo. Rapproche-toi de l'étiquette, évite les reflets, ou tape le numéro.");
+    } catch {
+      setReading("Lecture impossible. Tape le numéro à la main.");
+    }
+  };
+
   const save = async () => {
     setErr(null);
     if (!oem) { setErr("Numéro OEM manquant."); return; }
@@ -95,6 +116,7 @@ export function AddPart({ nav, currentVehicle, setCurrentVehicle }: Props) {
   const reset = () => {
     setStep("scan"); setManual(""); setDecoded(null); setLookup(null); setOem(""); setName(""); setValue("");
     setQuantity(1); setCondition("B"); setNotes(""); pickPhoto(null); setSavedId(null); setErr(null);
+    setReading(null); setCandidates([]);
   };
 
   if (step === "done") {
@@ -114,7 +136,20 @@ export function AddPart({ nav, currentVehicle, setCurrentVehicle }: Props) {
     return (
       <>
         <Suspense fallback={<div className="scanner" />}><Scanner onResult={identify} /></Suspense>
-        <p className="muted small center">Vise le code-barres de l'étiquette. Pas d'étiquette ? Tape le numéro gravé.</p>
+        <p className="muted small center">Vise le code-barres : la lecture est automatique.</p>
+
+        <label className="btn primary huge center">
+          📷 Photographier l'étiquette
+          <input type="file" accept="image/*" capture="environment" hidden
+            onChange={(e) => { fromLabelPhoto(e.target.files?.[0] ?? null); e.target.value = ""; }} />
+        </label>
+        {reading && <div className="pill center">{reading}</div>}
+        {candidates.length > 1 && (
+          <div className="card">
+            <div className="muted small">Plusieurs numéros lus — choisis le bon :</div>
+            {candidates.map((c) => <button key={c} className="btn mono" onClick={() => identify(c)}>{c}</button>)}
+          </div>
+        )}
         <form className="card" onSubmit={(e) => { e.preventDefault(); if (manual.trim()) identify(manual); }}>
           <label>Numéro OEM
             <input className="mono" value={manual} onChange={(e) => setManual(e.target.value)} placeholder="A 204 820 12 45" autoCapitalize="characters" autoCorrect="off" />
