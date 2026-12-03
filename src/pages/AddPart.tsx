@@ -174,10 +174,15 @@ export function AddPart({ nav, currentVehicle, setCurrentVehicle }: Props) {
         )}
         {loading && <div className="muted">Identification en cours…</div>}
         {!loading && lookup && (
-          lookup.name
-            ? <div className="ok">Identifiée{lookup.source === "cache" ? " (déjà connue)" : ""} : <b>{lookup.name}</b></div>
-            : <div className="notice">{lookup.warning ?? "Pièce non trouvée dans le catalogue : tape le nom une fois, il sera repris la prochaine fois."}</div>
+          lookup.source === "ebay"
+            ? <div className="pill">Pas dans le catalogue — noms trouvés dans les annonces eBay. Touche le bon (tu peux le corriger ensuite) :</div>
+            : lookup.name
+              ? <div className="ok">Identifiée{lookup.source === "cache" ? " (déjà connue)" : ""} : <b>{lookup.name}</b></div>
+              : <div className="notice">{lookup.warning ?? "Pièce non trouvée (ni catalogue, ni eBay) : tape le nom une fois, il sera repris la prochaine fois."}</div>
         )}
+        {!loading && lookup?.source === "ebay" && (lookup.suggestions ?? []).map((t) => (
+          <button key={t} type="button" className={`btn ${name === t ? "primary" : ""}`} style={{ textAlign: "left" }} onClick={() => setName(t)}>{t}</button>
+        ))}
         {existing.count > 0 && (
           <div className="pill">Déjà {existing.count} en stock{existing.lastValue !== null ? ` · dernière valeur ${euro(existing.lastValue)}` : ""}</div>
         )}
