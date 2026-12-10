@@ -7,13 +7,14 @@ type DetectorCtor = { new (opts?: { formats: string[] }): Detector; getSupported
 
 // Lecture en direct par la caméra arrière.
 // Utilise le lecteur intégré du téléphone quand il existe (Android/Chrome), sinon ZXing.
-export function Scanner({ onResult }: { onResult: (text: string) => void }) {
+export function Scanner({ onResult }: { onResult: (text: string) => boolean | void }) {
   const video = useRef<HTMLVideoElement>(null);
   const [error, setError] = useState<string | null>(null);
   const [torch, setTorch] = useState(false);
   const [hasTorch, setHasTorch] = useState(false);
   const track = useRef<MediaStreamTrack | null>(null);
   const done = useRef(false);
+  const ignored = useRef(new Set<string>());
 
   useEffect(() => {
     let cancelled = false;
@@ -22,10 +23,11 @@ export function Scanner({ onResult }: { onResult: (text: string) => void }) {
     let stream: MediaStream | null = null;
 
     const found = (text: string) => {
-      if (done.current) return;
+      if (done.current || ignored.current.has(text)) return;
+      // onResult renvoie false si le code n'est pas un numéro de pièce : on continue à scanner
+      if (onResult(text) === false) { ignored.current.add(text); return; }
       done.current = true;
       navigator.vibrate?.(80);
-      onResult(text);
     };
 
     (async () => {
