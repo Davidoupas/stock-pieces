@@ -5,6 +5,8 @@ import { decode, euro, isMercedes, type Decoded } from "../lib/oem";
 import { CompatList } from "../components/Compat";
 import { uploadPhoto } from "../lib/photo";
 import { PhotoGrid } from "../components/PhotoGrid";
+import { ListingFields, emptyListing, type Listing } from "../components/ListingFields";
+import { suggestCategory, suggestPosition } from "../lib/ovoko";
 import { lookupOem, supabase, type Lookup } from "../lib/supabase";
 
 const Scanner = lazy(() => import("../components/Scanner").then((m) => ({ default: m.Scanner })));
@@ -27,7 +29,16 @@ export function AddPart({ nav, currentVehicle, setCurrentVehicle }: Props) {
   const [quantity, setQuantity] = useState(1);
   const [condition, setCondition] = useState<"A" | "B" | "C" | "HS">("B");
   const [location, setLocation] = useState(() => { try { return localStorage.getItem("lastLocation") ?? ""; } catch { return ""; } });
-  const [notes, setNotes] = useState("");
+  // Champs d'annonce Ovoko (catégorie, position, qualité, codes, description, notes internes)
+  const [listing, setListing] = useState<Listing>(emptyListing);
+  useEffect(() => {
+    if (!name) return;
+    setListing((l) => {
+      const c = l.category ? null : suggestCategory(name);
+      const p = l.position ? null : suggestPosition(name);
+      return c || p ? { ...l, ...(c ? { category_group: c.group, category: c.category } : {}), ...(p ? { position: p } : {}) } : l;
+    });
+  }, [name]);
   const [onOvoko, setOnOvoko] = useState(false);
   // Plusieurs photos : la 1re (souvent l'étiquette) devient la photo principale
   const [photos, setPhotos] = useState<{ file: File; url: string }[]>([]);
@@ -112,7 +123,9 @@ export function AddPart({ nav, currentVehicle, setCurrentVehicle }: Props) {
       const { data, error } = await supabase.from("parts").insert({
         oem_number: oem, name: name.trim(), designed_for: decoded?.designedFor ?? null,
         compatible: lookup?.compatible ?? [], vehicle_id: vehicleId, condition,
-        location: location.trim() || null, value: v, quantity, photo_path, photo_paths, on_ovoko: onOvoko, notes: notes.trim() || null,
+        location: location.trim() || null, value: v, quantity, photo_path, photo_paths, on_ovoko: onOvoko, notes: listing.notes.trim() || null,
+        category_group: listing.category_group || null, category: listing.category || null, position: listing.position || null,
+        quality: listing.quality, other_codes: listing.other_codes.trim() || null, internal_notes: listing.internal_notes.trim() || null,
       }).select("id").single();
       if (error) throw error;
       try { localStorage.setItem("lastLocation", location.trim()); } catch { /* ignore */ }
@@ -126,7 +139,7 @@ export function AddPart({ nav, currentVehicle, setCurrentVehicle }: Props) {
 
   const reset = () => {
     setStep("scan"); setManual(""); setDecoded(null); setLookup(null); setOem(""); setName(""); setValue("");
-    setQuantity(1); setCondition("B"); setNotes(""); setPhotos([]); setSavedId(null); setErr(null);
+    setQuantity(1); setCondition("B"); setListing(emptyListing); setPhotos([]); setSavedId(null); setErr(null);
     setReading(null); setCandidates([]);
   };
 
@@ -209,7 +222,7 @@ export function AddPart({ nav, currentVehicle, setCurrentVehicle }: Props) {
         <PhotoGrid urls={photos.map((p) => p.url)} onAdd={addPhotos} onRemove={removePhoto} />
 
         <div className="row">
-          <label>Valeur (€)<input inputMode="decimal" value={value} onChange={(e) => setValue(e.target.value)} placeholder="0" /></label>
+          <label>Prix (€)<input inputMode="decimal" value={value} onChange={(e) => setValue(e.target.value)} placeholder="0" /></label>
           <label>Quantité
             <div className="stepper">
               <button type="button" onClick={() => setQuantity((q) => Math.max(1, q - 1))}>−</button>
@@ -243,7 +256,7 @@ export function AddPart({ nav, currentVehicle, setCurrentVehicle }: Props) {
 
         <label className="check"><input type="checkbox" checked={onOvoko} onChange={(e) => setOnOvoko(e.target.checked)} /> En ligne sur Ovoko</label>
 
-        <label>Remarques<textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} placeholder="ex. testé OK, connecteur cassé…" /></label>
+        <ListingFields value={listing} onChange={setListing} />
 
         {err && <div className="notice">{err}</div>}
         <button className="btn primary huge" onClick={save} disabled={saving || loading}>
