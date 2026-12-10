@@ -3,6 +3,7 @@ import type { Nav } from "../App";
 import { useVehicles, vehicleLabel } from "../components/VehiclePicker";
 import { euro } from "../lib/oem";
 import { uploadPhoto } from "../lib/photo";
+import { CompatList } from "../components/Compat";
 import { photoUrls, supabase, type Part, type PartEvent } from "../lib/supabase";
 
 type Ev = PartEvent & { user: { full_name: string } | null };
@@ -89,10 +90,7 @@ export function PartDetail({ nav, id }: { nav: Nav; id: number }) {
           </div>
           {part.notes && <p>{part.notes}</p>}
           {part.compatible.length > 0 && (
-            <details>
-              <summary>{part.compatible.length} véhicules compatibles</summary>
-              <ul className="compat">{part.compatible.map((c) => <li key={c}>{c}</li>)}</ul>
-            </details>
+            <CompatList list={part.compatible} />
           )}
           <div className="row">
             <button className="btn" onClick={() => setEdit(true)}>Modifier</button>
