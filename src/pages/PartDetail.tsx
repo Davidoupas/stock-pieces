@@ -6,6 +6,7 @@ import { uploadPhoto } from "../lib/photo";
 import { CompatList } from "../components/Compat";
 import { PhotoGrid } from "../components/PhotoGrid";
 import { SellForm } from "../components/SellForm";
+import { OvokoPublish } from "../components/OvokoPublish";
 import { ListingFields, type Listing } from "../components/ListingFields";
 import { markOvokoDone } from "../components/OvokoTodo";
 import { photoUrls, supabase, type Part, type PartEvent } from "../lib/supabase";
@@ -21,6 +22,7 @@ export function PartDetail({ nav, id }: { nav: Nav; id: number }) {
   const [urls, setUrls] = useState<Record<string, string>>({});
   const [edit, setEdit] = useState(false);
   const [selling, setSelling] = useState(false);
+  const [publish, setPublish] = useState(false);
   const [form, setForm] = useState<Partial<Part>>({});
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -89,6 +91,12 @@ export function PartDetail({ nav, id }: { nav: Nav; id: number }) {
 
       <PhotoGrid urls={paths.map((p) => urls[p]).filter(Boolean)} onAdd={addPhotos} onRemove={removePhoto} busy={busy} />
 
+      {part.status === "en_stock" && !part.on_ovoko && (part.ovoko_pending || publish) && (
+        <OvokoPublish partId={part.id} onDone={() => { setPublish(false); load(); }} />
+      )}
+      {part.status === "en_stock" && !part.on_ovoko && !part.ovoko_pending && !publish && (
+        <button className="btn ovoko-btn" onClick={() => setPublish(true)}>Publier sur Ovoko</button>
+      )}
       {part.ovoko_todo && (
         <div className="card warn">
           <b>⚠️ À retirer d'Ovoko</b>
