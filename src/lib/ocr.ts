@@ -1,7 +1,7 @@
 // Lecture d'une photo d'étiquette : code-barres d'abord, puis texte imprimé (OCR).
 import { BrowserMultiFormatReader } from "@zxing/browser";
 import { BarcodeFormat, DecodeHintType } from "@zxing/library";
-import { normalize } from "./oem";
+import { normalize, isMercedes } from "./oem";
 
 type Detector = { detect: (src: ImageBitmapSource) => Promise<{ rawValue: string }[]> };
 
@@ -56,9 +56,11 @@ export function extractOems(text: string): string[] {
   const out: string[] = [];
   const push = (s: string) => { const n = normalize(s); if (!out.includes(n)) out.push(n); };
   // A 222 900 07 02 (espaces, points ou tirets possibles) — l'OCR lit parfois le A comme 4
-  for (const m of t.matchAll(/\b[A4]\s?[.-]?\s?(\d{3})\s?[.-]?\s?(\d{3})\s?[.-]?\s?(\d{2})\s?[.-]?\s?(\d{2})\b/g)) {
+  // (suivi éventuellement d'un code couleur/variante, ex. A9068301785KZ)
+  for (const m of t.matchAll(/\b[A4]\s?[.-]?\s?(\d{3})\s?[.-]?\s?(\d{3})\s?[.-]?\s?(\d{2})\s?[.-]?\s?(\d{2})(?!\d)/g)) {
     push(`A${m[1]}${m[2]}${m[3]}${m[4]}`);
   }
+  if (!out.length) for (const m of t.matchAll(/A(\d{10})/g)) push(`A${m[1]}`);
   for (const m of t.matchAll(/Q\s?\d{7}\s?V\s?\d{3}/g)) push(m[0]);
   if (!out.length) for (const m of t.matchAll(/\b(\d{3})\s?(\d{3})\s?(\d{2})\s?(\d{2})\b/g)) push(`A${m[1]}${m[2]}${m[3]}${m[4]}`);
   return out;
@@ -66,24 +68,30 @@ export function extractOems(text: string): string[] {
 
 export async function readLabel(file: File, onStatus?: (s: string) => void): Promise<string[]> {
   onStatus?.("Recherche d'un code-barres…");
-  const codes = (await barcodes(file)).flatMap(extractOems);
+  // On ne garde que les codes-barres qui contiennent un vrai numéro Mercedes/Smart
+  const codes = (await barcodes(file)).filter(isMercedes).map(normalize);
   if (codes.length) return codes;
 
   onStatus?.("Lecture du texte de l'étiquette…");
   const { createWorker } = await import("tesseract.js");
   const worker = await createWorker("eng");
   try {
-    await worker.setParameters({ tessedit_char_whitelist: "AQV0123456789 .-" });
+    // Tout l'alphabet (les étiquettes ont du texte autour) + mode « texte épars »
+    await worker.setParameters({ tessedit_char_whitelist: "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 .-" });
     const canvas = await prepare(file);
-    const { data } = await worker.recognize(canvas);
-    let found = extractOems(data.text);
-    if (!found.length) {
-      // 2e essai : photo tournée de 90° (étiquette prise de travers)
+    const rotated = () => {
       const r = document.createElement("canvas");
       r.width = canvas.height; r.height = canvas.width;
       const ctx = r.getContext("2d")!;
       ctx.translate(r.width, 0); ctx.rotate(Math.PI / 2); ctx.drawImage(canvas, 0, 0);
-      found = extractOems((await worker.recognize(r)).data.text);
+      return r;
+    };
+    let found: string[] = [];
+    const tries: [() => HTMLCanvasElement, string][] = [[() => canvas, "11"], [() => canvas, "6"], [rotated, "11"]];
+    for (const [img, psm] of tries) {
+      await worker.setParameters({ tessedit_pageseg_mode: psm as never });
+      found = extractOems((await worker.recognize(img())).data.text);
+      if (found.length) break;
     }
     return found;
   } finally {
