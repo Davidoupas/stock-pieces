@@ -4,6 +4,7 @@ import { VehicleForm, useVehicles, vehicleLabel } from "../components/VehiclePic
 import { decode, euro, isMercedes, type Decoded } from "../lib/oem";
 import { CompatList } from "../components/Compat";
 import { uploadPhoto } from "../lib/photo";
+import { PhotoGrid } from "../components/PhotoGrid";
 import { lookupOem, supabase, type Lookup } from "../lib/supabase";
 
 const Scanner = lazy(() => import("../components/Scanner").then((m) => ({ default: m.Scanner })));
@@ -27,8 +28,8 @@ export function AddPart({ nav, currentVehicle, setCurrentVehicle }: Props) {
   const [condition, setCondition] = useState<"A" | "B" | "C" | "HS">("B");
   const [location, setLocation] = useState(() => { try { return localStorage.getItem("lastLocation") ?? ""; } catch { return ""; } });
   const [notes, setNotes] = useState("");
-  const [photo, setPhoto] = useState<File | null>(null);
-  const [preview, setPreview] = useState<string | null>(null);
+  // Plusieurs photos : la 1re (souvent l'étiquette) devient la photo principale
+  const [photos, setPhotos] = useState<{ file: File; url: string }[]>([]);
   const [vehicleId, setVehicleId] = useState<number | null>(currentVehicle);
   const [newVehicle, setNewVehicle] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -37,7 +38,8 @@ export function AddPart({ nav, currentVehicle, setCurrentVehicle }: Props) {
   const [reading, setReading] = useState<string | null>(null);
   const [candidates, setCandidates] = useState<string[]>([]);
 
-  useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
+  const addPhotos = (files: File[]) => setPhotos((p) => [...p, ...files.map((file) => ({ file, url: URL.createObjectURL(file) }))]);
+  const removePhoto = (i: number) => setPhotos((p) => { URL.revokeObjectURL(p[i].url); return p.filter((_, j) => j !== i); });
 
   const identify = useCallback(async (raw: string) => {
     const d = decode(raw);
@@ -76,16 +78,12 @@ export function AddPart({ nav, currentVehicle, setCurrentVehicle }: Props) {
     setLoading(false);
   };
 
-  const pickPhoto = (f: File | null) => {
-    setPhoto(f);
-    setPreview(f ? URL.createObjectURL(f) : null);
-  };
 
   // Photo de l'étiquette : lit le code-barres ou le numéro imprimé, puis lance la recherche.
   // La photo est gardée comme photo de la pièce.
   const fromLabelPhoto = async (f: File | null) => {
     if (!f) return;
-    pickPhoto(f);
+    addPhotos([f]);
     setCandidates([]);
     setReading("Analyse de la photo…");
     try {
@@ -108,11 +106,12 @@ export function AddPart({ nav, currentVehicle, setCurrentVehicle }: Props) {
     if (value === "" || isNaN(v) || v < 0) { setErr("Indique une valeur en euros."); return; }
     setSaving(true);
     try {
-      const photo_path = photo ? await uploadPhoto(photo, oem) : null;
+      const photo_paths = await Promise.all(photos.map((p) => uploadPhoto(p.file, oem)));
+      const photo_path = photo_paths[0] ?? null;
       const { data, error } = await supabase.from("parts").insert({
         oem_number: oem, name: name.trim(), designed_for: decoded?.designedFor ?? null,
         compatible: lookup?.compatible ?? [], vehicle_id: vehicleId, condition,
-        location: location.trim() || null, value: v, quantity, photo_path, notes: notes.trim() || null,
+        location: location.trim() || null, value: v, quantity, photo_path, photo_paths, notes: notes.trim() || null,
       }).select("id").single();
       if (error) throw error;
       try { localStorage.setItem("lastLocation", location.trim()); } catch { /* ignore */ }
@@ -126,7 +125,7 @@ export function AddPart({ nav, currentVehicle, setCurrentVehicle }: Props) {
 
   const reset = () => {
     setStep("scan"); setManual(""); setDecoded(null); setLookup(null); setOem(""); setName(""); setValue("");
-    setQuantity(1); setCondition("B"); setNotes(""); pickPhoto(null); setSavedId(null); setErr(null);
+    setQuantity(1); setCondition("B"); setNotes(""); setPhotos([]); setSavedId(null); setErr(null);
     setReading(null); setCandidates([]);
   };
 
@@ -205,10 +204,8 @@ export function AddPart({ nav, currentVehicle, setCurrentVehicle }: Props) {
       <div className="card">
         <label>Nom de la pièce<input value={name} onChange={(e) => setName(e.target.value)} placeholder="ex. Phare avant gauche" /></label>
 
-        <label className="photo-input">
-          {preview ? <img src={preview} alt="Photo de la pièce" /> : <span>Prendre une photo</span>}
-          <input type="file" accept="image/*" capture="environment" onChange={(e) => pickPhoto(e.target.files?.[0] ?? null)} hidden />
-        </label>
+        <div className="muted small">Photos {photos.length ? `(${photos.length})` : ""}</div>
+        <PhotoGrid urls={photos.map((p) => p.url)} onAdd={addPhotos} onRemove={removePhoto} />
 
         <div className="row">
           <label>Valeur (€)<input inputMode="decimal" value={value} onChange={(e) => setValue(e.target.value)} placeholder="0" /></label>
