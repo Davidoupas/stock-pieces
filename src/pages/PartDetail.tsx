@@ -4,14 +4,18 @@ import { useVehicles, vehicleLabel } from "../components/VehiclePicker";
 import { euro } from "../lib/oem";
 import { uploadPhoto } from "../lib/photo";
 import { CompatList } from "../components/Compat";
+import { PhotoGrid } from "../components/PhotoGrid";
 import { photoUrls, supabase, type Part, type PartEvent } from "../lib/supabase";
 
 type Ev = PartEvent & { user: { full_name: string } | null };
 
+// Photos d'une pièce (anciennes fiches : une seule photo dans photo_path)
+const pathsOf = (p: Part) => (p.photo_paths?.length ? p.photo_paths : p.photo_path ? [p.photo_path] : []);
+
 export function PartDetail({ nav, id }: { nav: Nav; id: number }) {
   const [part, setPart] = useState<Part | null>(null);
   const [events, setEvents] = useState<Ev[]>([]);
-  const [photo, setPhoto] = useState<string | null>(null);
+  const [urls, setUrls] = useState<Record<string, string>>({});
   const [edit, setEdit] = useState(false);
   const [form, setForm] = useState<Partial<Part>>({});
   const [busy, setBusy] = useState(false);
@@ -23,7 +27,7 @@ export function PartDetail({ nav, id }: { nav: Nav; id: number }) {
     const p = data as Part | null;
     setPart(p);
     if (p) setForm(p);
-    if (p?.photo_path) setPhoto((await photoUrls([p.photo_path]))[p.photo_path] ?? null); else setPhoto(null);
+    setUrls(p ? await photoUrls(pathsOf(p)) : {});
     const { data: ev } = await supabase.from("part_events")
       .select("*, user:profiles!user_id(full_name)").eq("part_id", id).order("created_at", { ascending: false });
     setEvents((ev as Ev[]) ?? []);
@@ -49,20 +53,26 @@ export function PartDetail({ nav, id }: { nav: Nav; id: number }) {
     });
   };
 
-  const replacePhoto = async (f: File | undefined) => {
-    if (!f) return;
+  const paths = pathsOf(part);
+  const setPaths = (next: string[]) => update({ photo_paths: next, photo_path: next[0] ?? null });
+
+  const addPhotos = async (files: File[]) => {
     setBusy(true);
     try {
-      const path = await uploadPhoto(f, part.oem_number);
-      if (part.photo_path) await supabase.storage.from("photos").remove([part.photo_path]);
-      await update({ photo_path: path });
+      const added = await Promise.all(files.map((f) => uploadPhoto(f, part.oem_number)));
+      await setPaths([...paths, ...added]);
     } catch (e) { setErr((e as Error).message); }
     setBusy(false);
   };
 
+  const removePhoto = async (i: number) => {
+    await supabase.storage.from("photos").remove([paths[i]]);
+    await setPaths(paths.filter((_, j) => j !== i));
+  };
+
   const remove = async () => {
     if (!confirm("Supprimer définitivement cette pièce et son historique ?")) return;
-    if (part.photo_path) await supabase.storage.from("photos").remove([part.photo_path]);
+    if (paths.length) await supabase.storage.from("photos").remove(paths);
     await supabase.from("parts").delete().eq("id", id);
     nav({ name: "stock" });
   };
@@ -71,10 +81,7 @@ export function PartDetail({ nav, id }: { nav: Nav; id: number }) {
     <>
       <button className="link" onClick={() => nav({ name: "stock" })}>← Stock</button>
 
-      <label className="photo-input big">
-        {photo ? <img src={photo} alt={part.name} /> : <span>Ajouter une photo</span>}
-        <input type="file" accept="image/*" capture="environment" hidden onChange={(e) => replacePhoto(e.target.files?.[0])} />
-      </label>
+      <PhotoGrid urls={paths.map((p) => urls[p]).filter(Boolean)} onAdd={addPhotos} onRemove={removePhoto} busy={busy} />
 
       {!edit ? (
         <div className="card">
