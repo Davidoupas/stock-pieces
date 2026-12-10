@@ -6,7 +6,7 @@ import { supabase, type Part } from "../lib/supabase";
 export const CHANNELS = { comptoir: "Comptoir", ovoko: "Ovoko", autre: "Autre" } as const;
 export type Channel = keyof typeof CHANNELS;
 
-export function SellForm({ part, onDone, onCancel }: { part: Part; onDone: () => void; onCancel: () => void }) {
+export function SellForm({ part, onDone, onCancel }: { part: Part; onDone: (channel: Channel) => void; onCancel: () => void }) {
   const [qty, setQty] = useState(1);
   const [price, setPrice] = useState(String(part.value ?? ""));
   const [channel, setChannel] = useState<Channel>(() => {
@@ -26,7 +26,7 @@ export function SellForm({ part, onDone, onCancel }: { part: Part; onDone: () =>
     if (error) { setErr(error.message); return; }
     try { localStorage.setItem("lastChannel", channel); } catch { /* ignore */ }
     navigator.vibrate?.(80);
-    onDone();
+    onDone(channel);
   };
 
   return (
@@ -40,6 +40,9 @@ export function SellForm({ part, onDone, onCancel }: { part: Part; onDone: () =>
           <button key={c} type="button" className={channel === c ? "on" : ""} onClick={() => setChannel(c)}>{CHANNELS[c]}</button>
         ))}
       </div>
+      {part.on_ovoko && channel !== "ovoko" && (
+        <div className="notice">⚠️ Cette pièce est en ligne sur Ovoko : pense à retirer l'annonce après la vente.</div>
+      )}
       <div className="row">
         <label>Prix unitaire (€)<input inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} /></label>
         {part.quantity > 1 && (
