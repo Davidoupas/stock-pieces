@@ -9,11 +9,14 @@ export const emptyListing: Listing = {
   category_group: "", category: "", position: "", quality: "Occasion", other_codes: "", notes: "", internal_notes: "",
 };
 
-export function ListingFields({ value, onChange }: { value: Listing; onChange: (v: Listing) => void }) {
+// section : "category" = catégorie, pièce, position · "details" = qualité, codes, description, notes · (vide) = tout
+export function ListingFields({ value, onChange, section }: { value: Listing; onChange: (v: Listing) => void; section?: "category" | "details" }) {
+  const showCat = section !== "details", showDet = section !== "category";
   const set = (patch: Partial<Listing>) => onChange({ ...value, ...patch });
   const group = value.category_group || groupOf(value.category);
   return (
     <>
+      {showCat && <>
       <div className="row">
         <label>Catégorie
           <select value={group} onChange={(e) => set({ category_group: e.target.value, category: "" })}>
@@ -29,13 +32,16 @@ export function ListingFields({ value, onChange }: { value: Listing; onChange: (
         </label>
       </div>
 
+      <label>Position
+        <select value={value.position} onChange={(e) => set({ position: e.target.value })}>
+          <option value="">— Aucune —</option>
+          {POSITIONS.map((p) => <option key={p} value={p}>{p}</option>)}
+        </select>
+      </label>
+      </>}
+
+      {showDet && <>
       <div className="row">
-        <label>Position
-          <select value={value.position} onChange={(e) => set({ position: e.target.value })}>
-            <option value="">— Aucune —</option>
-            {POSITIONS.map((p) => <option key={p} value={p}>{p}</option>)}
-          </select>
-        </label>
         <label>Qualité
           <select value={value.quality} onChange={(e) => set({ quality: e.target.value })}>
             {QUALITIES.map((q) => <option key={q} value={q}>{q}</option>)}
@@ -55,6 +61,7 @@ export function ListingFields({ value, onChange }: { value: Listing; onChange: (
         <textarea rows={2} value={value.internal_notes} onChange={(e) => set({ internal_notes: e.target.value })}
           placeholder="ex. acheté 40 €, client X intéressé" />
       </label>
+      </>}
     </>
   );
 }
