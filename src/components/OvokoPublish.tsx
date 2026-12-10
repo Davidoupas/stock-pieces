@@ -1,5 +1,5 @@
 // Publier une pièce sur Ovoko. En attendant l'accès API : l'annonce est préparée (texte + photos)
-// pour être collée dans Ovoko en quelques secondes, puis la pièce est marquée « en ligne sur Ovoko ».
+// pour être collée dans Ovoko en quelques secondes (photo → recherche → pièce → état → véhicule → prix), puis la pièce est marquée « en ligne sur Ovoko ».
 import { useEffect, useState } from "react";
 import { groupCompat } from "./Compat";
 import { euro } from "../lib/oem";
