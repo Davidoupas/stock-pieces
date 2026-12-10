@@ -6,6 +6,7 @@ import { uploadPhoto } from "../lib/photo";
 import { CompatList } from "../components/Compat";
 import { PhotoGrid } from "../components/PhotoGrid";
 import { SellForm } from "../components/SellForm";
+import { ListingFields, type Listing } from "../components/ListingFields";
 import { markOvokoDone } from "../components/OvokoTodo";
 import { photoUrls, supabase, type Part, type PartEvent } from "../lib/supabase";
 
@@ -53,6 +54,8 @@ export function PartDetail({ nav, id }: { nav: Nav; id: number }) {
     update({
       name: form.name, value, quantity: form.quantity, condition: form.condition,
       location: form.location || null, notes: form.notes || null, vehicle_id: form.vehicle_id ?? null,
+      category_group: form.category_group || null, category: form.category || null, position: form.position || null,
+      quality: form.quality || "Occasion", other_codes: form.other_codes || null, internal_notes: form.internal_notes || null,
     });
   };
 
@@ -101,7 +104,11 @@ export function PartDetail({ nav, id }: { nav: Nav; id: number }) {
           <div className="mono">{part.oem_number}</div>
           {part.designed_for && <div className="pill">Conçue pour : {part.designed_for}</div>}
           <div className="kv">
-            <span>Valeur</span><b>{euro(Number(part.value))}{part.quantity > 1 ? ` × ${part.quantity}` : ""}</b>
+            {part.category && <><span>Catégorie</span><b>{part.category}</b></>}
+            {part.position && <><span>Position</span><b>{part.position}</b></>}
+            <span>Qualité</span><b>{part.quality}</b>
+            {part.other_codes && <><span>Autres codes</span><b className="mono">{part.other_codes}</b></>}
+            <span>Prix</span><b>{euro(Number(part.value))}{part.quantity > 1 ? ` × ${part.quantity}` : ""}</b>
             <span>État</span><b>{part.condition}</b>
             <span>Emplacement</span><b>{part.location ?? "—"}</b>
             <span>Véhicule d'origine</span><b>{vehicle ? vehicleLabel(vehicle) : "—"}</b>
@@ -117,6 +124,7 @@ export function PartDetail({ nav, id }: { nav: Nav; id: number }) {
             </b>
           </div>
           {part.notes && <p>{part.notes}</p>}
+          {part.internal_notes && <p className="muted small">🔒 {part.internal_notes}</p>}
           {part.compatible.length > 0 && (
             <CompatList list={part.compatible} />
           )}
@@ -136,7 +144,7 @@ export function PartDetail({ nav, id }: { nav: Nav; id: number }) {
         <div className="card">
           <label>Nom<input value={form.name ?? ""} onChange={(e) => setForm({ ...form, name: e.target.value })} /></label>
           <div className="row">
-            <label>Valeur (€)<input inputMode="decimal" value={String(form.value ?? "")} onChange={(e) => setForm({ ...form, value: e.target.value as unknown as number })} /></label>
+            <label>Prix (€)<input inputMode="decimal" value={String(form.value ?? "")} onChange={(e) => setForm({ ...form, value: e.target.value as unknown as number })} /></label>
             <label>Quantité<input inputMode="numeric" value={form.quantity ?? 1} onChange={(e) => setForm({ ...form, quantity: Number(e.target.value.replace(/\D/g, "")) || 0 })} /></label>
           </div>
           <div className="seg">
@@ -149,7 +157,13 @@ export function PartDetail({ nav, id }: { nav: Nav; id: number }) {
             <VehicleSelect value={form.vehicle_id ?? null} onChange={(id) => setForm({ ...form, vehicle_id: id })}
               vehicles={vehicles} reload={reloadVehicles} suggestCode={part.oem_number.slice(1, 4)} />
           </label>
-          <label>Remarques<textarea rows={2} value={form.notes ?? ""} onChange={(e) => setForm({ ...form, notes: e.target.value })} /></label>
+          <ListingFields
+            value={{
+              category_group: form.category_group ?? "", category: form.category ?? "", position: form.position ?? "",
+              quality: form.quality ?? "Occasion", other_codes: form.other_codes ?? "", notes: form.notes ?? "", internal_notes: form.internal_notes ?? "",
+            }}
+            onChange={(l: Listing) => setForm({ ...form, ...l })}
+          />
           <div className="row">
             <button className="btn" onClick={() => { setEdit(false); setForm(part); }}>Annuler</button>
             <button className="btn primary" disabled={busy} onClick={saveEdit}>Enregistrer</button>
