@@ -1,5 +1,5 @@
 // Liste des véhicules compatibles, regroupée par modèle (ex. « Classe GLK X204 · 2008–2015 »)
-// au lieu d'une ligne par motorisation.
+// au lieu d'une ligne par motorisation (plus simple à lire pour les scanneurs).
 
 export type CompatGroup = { model: string; years: string; engines: string[] };
 
