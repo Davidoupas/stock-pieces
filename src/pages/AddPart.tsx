@@ -2,6 +2,7 @@ import { Suspense, lazy, useCallback, useEffect, useState } from "react";
 import type { Nav } from "../App";
 import { VehicleForm, useVehicles, vehicleLabel } from "../components/VehiclePicker";
 import { decode, euro, isMercedes, type Decoded } from "../lib/oem";
+import { CompatList } from "../components/Compat";
 import { uploadPhoto } from "../lib/photo";
 import { lookupOem, supabase, type Lookup } from "../lib/supabase";
 
@@ -197,10 +198,7 @@ export function AddPart({ nav, currentVehicle, setCurrentVehicle }: Props) {
           <div className="pill">Déjà {existing.count} en stock{existing.lastValue !== null ? ` · dernière valeur ${euro(existing.lastValue)}` : ""}</div>
         )}
         {lookup && lookup.compatible.length > 0 && (
-          <details>
-            <summary>{lookup.compatible.length} véhicules compatibles</summary>
-            <ul className="compat">{lookup.compatible.map((c) => <li key={c}>{c}</li>)}</ul>
-          </details>
+          <CompatList list={lookup.compatible} />
         )}
       </div>
 
