@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { Nav } from "../App";
-import { useVehicles, vehicleLabel } from "../components/VehiclePicker";
+import { VehicleSelect, useVehicles, vehicleLabel } from "../components/VehiclePicker";
 import { euro } from "../lib/oem";
 import { uploadPhoto } from "../lib/photo";
 import { CompatList } from "../components/Compat";
@@ -23,7 +23,7 @@ export function PartDetail({ nav, id }: { nav: Nav; id: number }) {
   const [form, setForm] = useState<Partial<Part>>({});
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  const { vehicles } = useVehicles();
+  const { vehicles, reload: reloadVehicles } = useVehicles();
 
   const load = async () => {
     const { data } = await supabase.from("parts").select("*").eq("id", id).maybeSingle();
@@ -146,10 +146,8 @@ export function PartDetail({ nav, id }: { nav: Nav; id: number }) {
           </div>
           <label>Emplacement<input value={form.location ?? ""} onChange={(e) => setForm({ ...form, location: e.target.value })} /></label>
           <label>Véhicule d'origine
-            <select value={form.vehicle_id ?? ""} onChange={(e) => setForm({ ...form, vehicle_id: e.target.value ? Number(e.target.value) : null })}>
-              <option value="">— Aucun —</option>
-              {vehicles.map((v) => <option key={v.id} value={v.id}>{vehicleLabel(v)}</option>)}
-            </select>
+            <VehicleSelect value={form.vehicle_id ?? null} onChange={(id) => setForm({ ...form, vehicle_id: id })}
+              vehicles={vehicles} reload={reloadVehicles} suggestCode={part.oem_number.slice(1, 4)} />
           </label>
           <label>Remarques<textarea rows={2} value={form.notes ?? ""} onChange={(e) => setForm({ ...form, notes: e.target.value })} /></label>
           <div className="row">
