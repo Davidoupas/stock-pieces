@@ -2,6 +2,7 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import type { Nav } from "../App";
 import { CHANNELS, SellForm, type Channel } from "../components/SellForm";
+import { OvokoTodo } from "../components/OvokoTodo";
 import { euro, isMercedes, normalize } from "../lib/oem";
 import { supabase, type Part } from "../lib/supabase";
 
@@ -54,11 +55,14 @@ export function Sales({ nav }: { nav: Nav }) {
     return true;
   }, []);
 
-  const afterSale = () => {
-    setDone(`Vendu : ${selling?.name}`);
+  const [todoKey, setTodoKey] = useState(0);
+  const afterSale = (channel: Channel) => {
+    const ovoko = selling?.on_ovoko && channel !== "ovoko";
+    setDone(`Vendu : ${selling?.name}${ovoko ? " — ⚠️ retire-la d'Ovoko" : ""}`);
+    setTodoKey((k) => k + 1);
     setSelling(null); setResults(null); setQ("");
     loadSales();
-    setTimeout(() => setDone(null), 4000);
+    setTimeout(() => setDone(null), 6000);
   };
 
   const cancel = async (s: Sale) => {
@@ -85,6 +89,7 @@ export function Sales({ nav }: { nav: Nav }) {
       )}
 
       {done && <div className="pill ok">✅ {done}</div>}
+      <OvokoTodo key={todoKey} nav={nav} />
 
       {selling ? (
         <SellForm part={selling} onDone={afterSale} onCancel={() => setSelling(null)} />
@@ -110,7 +115,7 @@ export function Sales({ nav }: { nav: Nav }) {
               {results.map((p) => (
                 <button key={p.id} className="item" onClick={() => setSelling(p)}>
                   <div className="grow">
-                    <div className="title">{p.name}{p.quantity > 1 ? ` ×${p.quantity}` : ""}</div>
+                    <div className="title">{p.name}{p.quantity > 1 ? ` ×${p.quantity}` : ""}{p.on_ovoko && <span className="tag">Ovoko</span>}</div>
                     <div className="muted small mono">{p.oem_number}</div>
                     <div className="muted small">{[p.location, `état ${p.condition}`].filter(Boolean).join(" · ")}</div>
                   </div>
