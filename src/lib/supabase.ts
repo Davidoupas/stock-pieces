@@ -11,12 +11,16 @@ export type Profile = { id: string; full_name: string };
 export type Vehicle = {
   id: number; brand: string; model: string; year: number | null; mileage: number | null;
   plate: string | null; notes: string | null; created_at: string; created_by: string | null;
+  fuel?: string | null; engine_cc?: number | null; power_kw?: number | null; gearbox?: string | null; gearbox_code?: string | null;
+  body_type?: string | null; vin?: string | null; engine_code?: string | null; color?: string | null; color_code?: string | null;
 };
 export type Part = {
   id: number; oem_number: string; name: string; designed_for: string | null; compatible: string[];
   vehicle_id: number | null; condition: "A" | "B" | "C" | "HS"; location: string | null;
   value: number; quantity: number; status: "en_stock" | "vendu" | "sorti"; photo_path: string | null; photo_paths: string[] | null;
   on_ovoko: boolean; ovoko_todo: boolean; ovoko_id: string | null;
+  category_group: string | null; category: string | null; position: string | null; quality: string;
+  other_codes: string | null; internal_notes: string | null;
   notes: string | null; created_by: string | null; created_at: string; updated_at: string;
 };
 export type PartEvent = { id: number; part_id: number; action: string; details: string | null; user_id: string | null; created_at: string };
