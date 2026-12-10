@@ -7,13 +7,15 @@ import { AddPart } from "./pages/AddPart";
 import { Stock } from "./pages/Stock";
 import { PartDetail } from "./pages/PartDetail";
 import { Vehicles } from "./pages/Vehicles";
+import { Sales } from "./pages/Sales";
 
 export type View =
   | { name: "home" }
   | { name: "add" }
   | { name: "stock"; vehicleId?: number }
   | { name: "part"; id: number }
-  | { name: "vehicles" };
+  | { name: "vehicles" }
+  | { name: "sales" };
 
 export type Nav = (v: View) => void;
 
@@ -81,6 +83,7 @@ export default function App() {
         {view.name === "add" && <AddPart nav={nav} currentVehicle={currentVehicle} setCurrentVehicle={setCurrentVehicle} />}
         {view.name === "stock" && <Stock nav={nav} vehicleId={view.vehicleId} />}
         {view.name === "part" && <PartDetail nav={nav} id={view.id} />}
+        {view.name === "sales" && <Sales nav={nav} />}
         {view.name === "vehicles" && <Vehicles nav={nav} currentVehicle={currentVehicle} setCurrentVehicle={setCurrentVehicle} />}
       </main>
 
@@ -88,6 +91,7 @@ export default function App() {
         <button className={tab === "home" ? "on" : ""} onClick={() => nav({ name: "home" })}>Accueil</button>
         <button className={`scan-tab ${tab === "add" ? "on" : ""}`} onClick={() => nav({ name: "add" })}>Scanner</button>
         <button className={tab === "stock" ? "on" : ""} onClick={() => nav({ name: "stock" })}>Stock</button>
+        <button className={tab === "sales" ? "on" : ""} onClick={() => nav({ name: "sales" })}>Ventes</button>
         <button className={tab === "vehicles" ? "on" : ""} onClick={() => nav({ name: "vehicles" })}>Véhicules</button>
       </nav>
     </div>
