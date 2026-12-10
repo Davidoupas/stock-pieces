@@ -1,7 +1,7 @@
 import { Suspense, lazy, useCallback, useEffect, useState } from "react";
 import type { Nav } from "../App";
 import { VehicleForm, useVehicles, vehicleLabel } from "../components/VehiclePicker";
-import { decode, euro, type Decoded } from "../lib/oem";
+import { decode, euro, isMercedes, type Decoded } from "../lib/oem";
 import { uploadPhoto } from "../lib/photo";
 import { lookupOem, supabase, type Lookup } from "../lib/supabase";
 
@@ -55,6 +55,16 @@ export function AddPart({ nav, currentVehicle, setCurrentVehicle }: Props) {
     if (rows.length) setValue((v) => v || String(rows[0].value));
     setLoading(false);
   }, []);
+
+  // Scan en direct : on refuse les codes-barres fournisseur (pas un numéro Mercedes)
+  const onScan = useCallback((raw: string) => {
+    if (!isMercedes(raw)) {
+      setReading(`Ce code-barres (${raw}) n'est pas le numéro Mercedes. Prends l'étiquette en photo 📷 ou tape le numéro qui commence par A.`);
+      return false;
+    }
+    identify(raw);
+    return true;
+  }, [identify]);
 
   const retryLookup = async () => {
     const d = decode(oem);
@@ -135,7 +145,7 @@ export function AddPart({ nav, currentVehicle, setCurrentVehicle }: Props) {
   if (step === "scan") {
     return (
       <>
-        <Suspense fallback={<div className="scanner" />}><Scanner onResult={identify} /></Suspense>
+        <Suspense fallback={<div className="scanner" />}><Scanner onResult={onScan} /></Suspense>
         <p className="muted small center">Vise le code-barres : la lecture est automatique.</p>
 
         <label className="btn primary huge center">
