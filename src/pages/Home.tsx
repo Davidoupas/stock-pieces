@@ -3,6 +3,7 @@ import type { Nav } from "../App";
 import { euro } from "../lib/oem";
 import { supabase, type Vehicle } from "../lib/supabase";
 import { vehicleLabel } from "../components/VehiclePicker";
+import { OvokoTodo } from "../components/OvokoTodo";
 
 type Props = { nav: Nav; currentVehicle: number | null; setCurrentVehicle: (id: number | null) => void };
 
@@ -37,6 +38,7 @@ export function Home({ nav, currentVehicle, setCurrentVehicle }: Props) {
   return (
     <>
       <button className="btn primary huge" onClick={() => nav({ name: "add" })}>Scanner une pièce</button>
+      <OvokoTodo nav={nav} compact />
 
       <div className="card">
         <div className="muted small">Véhicule en cours de démontage</div>
