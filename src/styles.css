@@ -57,6 +57,16 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); bo
 .tag { display: inline-block; margin-left: 6px; padding: 1px 6px; border-radius: 6px; font-size: 11px; font-weight: 700; background: #2b6fff22; color: #7aa7ff; vertical-align: middle; }
 .check { flex-direction: row !important; align-items: center; gap: 10px; font-weight: 600; }
 .check input { width: 22px; height: 22px; }
+.steps { display: flex; gap: 6px; }
+.steps span { flex: 1; text-align: center; font-size: 13px; font-weight: 600; padding: 8px 4px; border-radius: 10px; background: #1a1e24; color: var(--muted); border: 1px solid var(--line); }
+.steps span.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.steps span.done { color: var(--text); }
+.label-shot { display: flex; flex-direction: column; gap: 4px; }
+.label-shot .small { font-weight: 500; opacity: .8; }
+.shot-list { margin: 0; padding-left: 18px; color: var(--muted); display: grid; gap: 4px; }
+.shot-list li.done { color: var(--text); text-decoration: line-through; opacity: .7; }
+.ovoko-btn { background: #2b6fff; color: #fff; border-color: #2b6fff; }
+.listing-text { white-space: pre-wrap; font-size: 13px; background: #0f1216; border-radius: 10px; padding: 10px; margin: 6px 0 0; }
 .notice { background: rgba(229,72,77,.12); border: 1px solid rgba(229,72,77,.4); border-radius: 10px; padding: 10px; font-size: 14px; }
 .ok { background: rgba(62,207,142,.12); border: 1px solid rgba(62,207,142,.4); border-radius: 10px; padding: 10px; }
 .check { font-size: 56px; color: var(--ok); line-height: 1; }
