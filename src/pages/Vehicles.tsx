@@ -9,6 +9,7 @@ type Props = { nav: Nav; currentVehicle: number | null; setCurrentVehicle: (id: 
 export function Vehicles({ nav, currentVehicle, setCurrentVehicle }: Props) {
   const { vehicles, reload } = useVehicles();
   const [creating, setCreating] = useState(false);
+  const [editing, setEditing] = useState<number | null>(null);
   const [totals, setTotals] = useState<Record<number, { n: number; v: number }>>({});
 
   useEffect(() => {
@@ -32,11 +33,15 @@ export function Vehicles({ nav, currentVehicle, setCurrentVehicle }: Props) {
         <button className="btn primary huge" onClick={() => setCreating(true)}>+ Nouveau véhicule à démonter</button>
       )}
       <div className="list">
-        {vehicles.map((v) => (
+        {vehicles.map((v) => editing === v.id ? (
+          <VehicleForm key={v.id} vehicle={v} onCancel={() => setEditing(null)} onCreated={() => { setEditing(null); reload(); }} />
+        ) : (
           <div key={v.id} className={`item ${currentVehicle === v.id ? "current" : ""}`}>
             <div className="grow">
               <div className="title">{vehicleLabel(v)}</div>
               <div className="muted small">
+                {[v.fuel, v.engine_cc ? `${v.engine_cc} cm³` : "", v.power_kw ? `${v.power_kw} kW` : "", v.gearbox, v.engine_code].filter(Boolean).join(" · ")}
+                {v.fuel || v.engine_cc || v.power_kw || v.gearbox || v.engine_code ? <br /> : null}
                 {v.mileage ? `${v.mileage.toLocaleString("fr-BE")} km · ` : ""}
                 {totals[v.id] ? `${totals[v.id].n} pièce(s) en stock · ${euro(totals[v.id].v)}` : "aucune pièce en stock"}
               </div>
@@ -46,6 +51,7 @@ export function Vehicles({ nav, currentVehicle, setCurrentVehicle }: Props) {
                 ? <span className="pill">En cours</span>
                 : <button className="link" onClick={() => { setCurrentVehicle(v.id); nav({ name: "add" }); }}>Démonter</button>}
               <button className="link" onClick={() => nav({ name: "stock", vehicleId: v.id })}>Pièces</button>
+              <button className="link" onClick={() => setEditing(v.id)}>Modifier</button>
             </div>
           </div>
         ))}
