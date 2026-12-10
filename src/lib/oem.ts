@@ -65,6 +65,13 @@ const GROUPS: [RegExp, string][] = [
 
 const SHOW_FAMILY = false;
 
+// Vrai numéro Mercedes (A + 10 chiffres) ou Smart (Q…V…) ? Les codes-barres des
+// fournisseurs (ex. C994300300 sur les commandes clim Behr) n'en sont pas.
+export function isMercedes(raw: string): boolean {
+  const s = raw.toUpperCase().replace(/[^A-Z0-9]/g, "");
+  return /A\d{10}/.test(s) || /Q\d{7}V\d{3}/.test(s);
+}
+
 export function normalize(input: string): string {
   const s = input.toUpperCase().replace(/[^A-Z0-9]/g, "");
   // Mercedes : A + 10 chiffres (parfois suivi d'un code couleur ou de 4 chiffres variante)
