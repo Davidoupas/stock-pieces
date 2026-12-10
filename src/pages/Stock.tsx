@@ -82,7 +82,7 @@ export function Stock({ nav, vehicleId }: { nav: Nav; vehicleId?: number }) {
           <button key={r.id} className="item" onClick={() => nav({ name: "part", id: r.id })}>
             <div className="thumb">{r.photo_path && thumbs[r.photo_path] ? <img src={thumbs[r.photo_path]} alt="" loading="lazy" /> : null}</div>
             <div className="grow">
-              <div className="title">{r.name}{r.quantity > 1 ? ` ×${r.quantity}` : ""}</div>
+              <div className="title">{r.name}{r.quantity > 1 ? ` ×${r.quantity}` : ""}{r.on_ovoko && <span className="tag">Ovoko</span>}</div>
               <div className="muted small mono">{r.oem_number}</div>
               <div className="muted small">{[r.location, r.vehicle ? `${r.vehicle.model}` : r.designed_for, r.creator?.full_name].filter(Boolean).join(" · ")}</div>
             </div>
