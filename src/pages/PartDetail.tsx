@@ -5,6 +5,7 @@ import { euro } from "../lib/oem";
 import { uploadPhoto } from "../lib/photo";
 import { CompatList } from "../components/Compat";
 import { PhotoGrid } from "../components/PhotoGrid";
+import { SellForm } from "../components/SellForm";
 import { photoUrls, supabase, type Part, type PartEvent } from "../lib/supabase";
 
 type Ev = PartEvent & { user: { full_name: string } | null };
@@ -17,6 +18,7 @@ export function PartDetail({ nav, id }: { nav: Nav; id: number }) {
   const [events, setEvents] = useState<Ev[]>([]);
   const [urls, setUrls] = useState<Record<string, string>>({});
   const [edit, setEdit] = useState(false);
+  const [selling, setSelling] = useState(false);
   const [form, setForm] = useState<Partial<Part>>({});
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -83,6 +85,8 @@ export function PartDetail({ nav, id }: { nav: Nav; id: number }) {
 
       <PhotoGrid urls={paths.map((p) => urls[p]).filter(Boolean)} onAdd={addPhotos} onRemove={removePhoto} busy={busy} />
 
+      {selling && <SellForm part={part} onDone={() => { setSelling(false); load(); }} onCancel={() => setSelling(false)} />}
+
       {!edit ? (
         <div className="card">
           <h2>{part.name}</h2>
@@ -103,7 +107,7 @@ export function PartDetail({ nav, id }: { nav: Nav; id: number }) {
             <button className="btn" onClick={() => setEdit(true)}>Modifier</button>
             {part.status === "en_stock" ? (
               <>
-                <button className="btn primary" disabled={busy} onClick={() => update({ status: "vendu" })}>Vendue</button>
+                <button className="btn primary" disabled={busy} onClick={() => setSelling(true)}>Vendre</button>
                 <button className="btn" disabled={busy} onClick={() => update({ status: "sorti" })}>Sortie</button>
               </>
             ) : (
