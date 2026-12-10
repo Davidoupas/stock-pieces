@@ -6,6 +6,7 @@ import { uploadPhoto } from "../lib/photo";
 import { CompatList } from "../components/Compat";
 import { PhotoGrid } from "../components/PhotoGrid";
 import { SellForm } from "../components/SellForm";
+import { markOvokoDone } from "../components/OvokoTodo";
 import { photoUrls, supabase, type Part, type PartEvent } from "../lib/supabase";
 
 type Ev = PartEvent & { user: { full_name: string } | null };
@@ -85,6 +86,13 @@ export function PartDetail({ nav, id }: { nav: Nav; id: number }) {
 
       <PhotoGrid urls={paths.map((p) => urls[p]).filter(Boolean)} onAdd={addPhotos} onRemove={removePhoto} busy={busy} />
 
+      {part.ovoko_todo && (
+        <div className="card warn">
+          <b>⚠️ À retirer d'Ovoko</b>
+          <span className="muted small">Vendue ailleurs alors qu'elle est en ligne sur Ovoko.</span>
+          <button className="btn" onClick={async () => { await markOvokoDone(part); load(); }}>C'est fait, retirée d'Ovoko</button>
+        </div>
+      )}
       {selling && <SellForm part={part} onDone={() => { setSelling(false); load(); }} onCancel={() => setSelling(false)} />}
 
       {!edit ? (
@@ -98,6 +106,15 @@ export function PartDetail({ nav, id }: { nav: Nav; id: number }) {
             <span>Emplacement</span><b>{part.location ?? "—"}</b>
             <span>Véhicule d'origine</span><b>{vehicle ? vehicleLabel(vehicle) : "—"}</b>
             <span>Statut</span><b>{part.status === "en_stock" ? "En stock" : part.status === "vendu" ? "Vendue" : "Sortie"}</b>
+            <span>Ovoko</span>
+            <b>
+              {part.on_ovoko ? "En ligne" : "Non"}{" "}
+              {part.status === "en_stock" && (
+                <button className="link small" disabled={busy} onClick={() => update({ on_ovoko: !part.on_ovoko })}>
+                  {part.on_ovoko ? "retirer" : "marquer en ligne"}
+                </button>
+              )}
+            </b>
           </div>
           {part.notes && <p>{part.notes}</p>}
           {part.compatible.length > 0 && (
