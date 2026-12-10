@@ -33,7 +33,7 @@ export function groupCompat(list: string[]): CompatGroup[] {
       const [m, ...rest] = s.split(" ");
       model = prettyModel(m, ""); engine = rest.join(" ");
     }
-    engine = engine.replace(/\(\d{3}\.\d{3}\)/g, "").replace(/\s+/g, " ").trim().replace(/4-?matic/i, "4MATIC");
+    engine = engine.replace(/\(\d{3}\.\d{3}(,\s*\d{3}\.\d{3})*\)/g, "").replace(/\s+/g, " ").trim().replace(/4-?matic/i, "4MATIC");
     const g = groups.get(model) ?? { model, from: 9999, to: 0, open: false, engines: new Set<string>() };
     if (from) g.from = Math.min(g.from, from);
     if (to) g.to = Math.max(g.to, to);
