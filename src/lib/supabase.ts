@@ -15,7 +15,7 @@ export type Vehicle = {
 export type Part = {
   id: number; oem_number: string; name: string; designed_for: string | null; compatible: string[];
   vehicle_id: number | null; condition: "A" | "B" | "C" | "HS"; location: string | null;
-  value: number; quantity: number; status: "en_stock" | "vendu" | "sorti"; photo_path: string | null;
+  value: number; quantity: number; status: "en_stock" | "vendu" | "sorti"; photo_path: string | null; photo_paths: string[] | null;
   notes: string | null; created_by: string | null; created_at: string; updated_at: string;
 };
 export type PartEvent = { id: number; part_id: number; action: string; details: string | null; user_id: string | null; created_at: string };
