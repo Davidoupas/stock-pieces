@@ -5,6 +5,7 @@ import { decode, euro, isMercedes, type Decoded } from "../lib/oem";
 import { CompatList } from "../components/Compat";
 import { uploadPhoto } from "../lib/photo";
 import { PhotoGrid } from "../components/PhotoGrid";
+import { OvokoPublish } from "../components/OvokoPublish";
 import { ListingFields, emptyListing, type Listing } from "../components/ListingFields";
 import { suggestCategory, suggestPosition } from "../lib/ovoko";
 import { lookupOem, supabase, type Lookup } from "../lib/supabase";
@@ -14,13 +15,16 @@ const Scanner = lazy(() => import("../components/Scanner").then((m) => ({ defaul
 type Props = { nav: Nav; currentVehicle: number | null; setCurrentVehicle: (id: number | null) => void };
 
 export function AddPart({ nav, currentVehicle, setCurrentVehicle }: Props) {
-  const [step, setStep] = useState<"scan" | "form" | "done">("scan");
+  // Même déroulé qu'Ovoko : 1. étiquette → 2. photos guidées → 3. annonce (prix, détails) → en stock
+  const [step, setStep] = useState<"scan" | "photos" | "form" | "done">("scan");
+  const [liveScan, setLiveScan] = useState(false);
   const [manual, setManual] = useState("");
   const [decoded, setDecoded] = useState<Decoded | null>(null);
   const [lookup, setLookup] = useState<Lookup | null>(null);
   const [loading, setLoading] = useState(false);
   const [existing, setExisting] = useState<{ count: number; lastValue: number | null }>({ count: 0, lastValue: null });
   const [savedId, setSavedId] = useState<number | null>(null);
+  const [publishing, setPublishing] = useState(false);   // « Mettre en stock + publier sur Ovoko »
 
   // Champs de la fiche
   const [oem, setOem] = useState("");
@@ -55,7 +59,7 @@ export function AddPart({ nav, currentVehicle, setCurrentVehicle }: Props) {
 
   const identify = useCallback(async (raw: string) => {
     const d = decode(raw);
-    setDecoded(d); setOem(d.oem); setStep("form"); setLoading(true); setErr(null);
+    setDecoded(d); setOem(d.oem); setStep("photos"); setLoading(true); setErr(null);
     const [res, ex] = await Promise.all([
       lookupOem(d.oem),
       supabase.from("parts").select("name, value, quantity, status").eq("oem_number", d.oem).order("created_at", { ascending: false }),
@@ -110,7 +114,7 @@ export function AddPart({ nav, currentVehicle, setCurrentVehicle }: Props) {
     }
   };
 
-  const save = async () => {
+  const save = async (publish = false) => {
     setErr(null);
     if (!oem) { setErr("Numéro OEM manquant."); return; }
     if (!name.trim()) { setErr("Donne un nom à la pièce."); return; }
@@ -123,13 +127,14 @@ export function AddPart({ nav, currentVehicle, setCurrentVehicle }: Props) {
       const { data, error } = await supabase.from("parts").insert({
         oem_number: oem, name: name.trim(), designed_for: decoded?.designedFor ?? null,
         compatible: lookup?.compatible ?? [], vehicle_id: vehicleId, condition,
-        location: location.trim() || null, value: v, quantity, photo_path, photo_paths, on_ovoko: onOvoko, notes: listing.notes.trim() || null,
+        location: location.trim() || null, value: v, quantity, photo_path, photo_paths, on_ovoko: onOvoko, ovoko_pending: publish && !onOvoko, notes: listing.notes.trim() || null,
         category_group: listing.category_group || null, category: listing.category || null, position: listing.position || null,
         quality: listing.quality, other_codes: listing.other_codes.trim() || null, internal_notes: listing.internal_notes.trim() || null,
       }).select("id").single();
       if (error) throw error;
       try { localStorage.setItem("lastLocation", location.trim()); } catch { /* ignore */ }
       setSavedId(data.id);
+      setPublishing(publish && !onOvoko);
       setStep("done");
     } catch (e) {
       setErr("Enregistrement impossible : " + (e as Error).message);
@@ -139,7 +144,7 @@ export function AddPart({ nav, currentVehicle, setCurrentVehicle }: Props) {
 
   const reset = () => {
     setStep("scan"); setManual(""); setDecoded(null); setLookup(null); setOem(""); setName(""); setValue("");
-    setQuantity(1); setCondition("B"); setListing(emptyListing); setPhotos([]); setSavedId(null); setErr(null);
+    setQuantity(1); setCondition("B"); setListing(emptyListing); setPhotos([]); setSavedId(null); setPublishing(false); setErr(null);
     setReading(null); setCandidates([]);
   };
 
@@ -150,24 +155,65 @@ export function AddPart({ nav, currentVehicle, setCurrentVehicle }: Props) {
         <h2>Pièce ajoutée au stock</h2>
         <p className="mono">{oem}</p>
         <p>{name} · {euro(Number(value.replace(",", ".")))}</p>
-        <button className="btn primary huge" onClick={reset}>Scanner la suivante</button>
+        {publishing && savedId && <OvokoPublish partId={savedId} />}
+        <button className={`btn huge ${publishing ? "" : "primary"}`} onClick={reset}>Scanner la suivante</button>
         <button className="btn" onClick={() => savedId && nav({ name: "part", id: savedId })}>Voir la fiche</button>
       </div>
+    );
+  }
+
+  if (step === "photos") {
+    return (
+      <>
+        <Steps current={2} />
+        <div className="card">
+          <div className="mono small muted">{oem}</div>
+          <div className="title">{loading ? "Identification en cours…" : name || "Pièce à nommer"}</div>
+          {!loading && listing.category && <div className="muted small">{listing.category_group} › {listing.category}</div>}
+          {decoded?.designedFor && <div className="muted small">Conçue pour : {decoded.designedFor}</div>}
+        </div>
+        <div className="card">
+          <div className="title">Photos de la pièce</div>
+          <ul className="shot-list small">
+            <li className={photos.length >= 1 ? "done" : ""}>Étiquette avec le numéro</li>
+            <li className={photos.length >= 2 ? "done" : ""}>Vue d'ensemble (face)</li>
+            <li className={photos.length >= 3 ? "done" : ""}>Arrière / connecteurs</li>
+            <li className={photos.length >= 4 ? "done" : ""}>Défauts éventuels (rayures, pattes cassées…)</li>
+          </ul>
+          <label className="btn primary huge center">
+            📷 {photos.length ? "Photo suivante" : "Prendre une photo"}
+            <input type="file" accept="image/*" capture="environment" hidden
+              onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) addPhotos([f]); }} />
+          </label>
+          <PhotoGrid urls={photos.map((p) => p.url)} onAdd={addPhotos} onRemove={removePhoto} />
+        </div>
+        <button className="btn primary huge" onClick={() => setStep("form")}>
+          {photos.length ? `Continuer avec ${photos.length} photo${photos.length > 1 ? "s" : ""} →` : "Continuer sans photo →"}
+        </button>
+        <button className="btn" onClick={reset}>Annuler</button>
+      </>
     );
   }
 
   if (step === "scan") {
     return (
       <>
-        <Suspense fallback={<div className="scanner" />}><Scanner onResult={onScan} /></Suspense>
-        <p className="muted small center">Vise le code-barres : la lecture est automatique.</p>
-
-        <label className="btn primary huge center">
+        <Steps current={1} />
+        <label className="btn primary huge center label-shot">
           📷 Photographier l'étiquette
+          <span className="small">Le numéro Mercedes (A…) bien net, sans reflet</span>
           <input type="file" accept="image/*" capture="environment" hidden
             onChange={(e) => { fromLabelPhoto(e.target.files?.[0] ?? null); e.target.value = ""; }} />
         </label>
         {reading && <div className="pill center">{reading}</div>}
+        {liveScan ? (
+          <>
+            <Suspense fallback={<div className="scanner" />}><Scanner onResult={onScan} /></Suspense>
+            <button className="btn" onClick={() => setLiveScan(false)}>Fermer la caméra</button>
+          </>
+        ) : (
+          <button className="btn" onClick={() => setLiveScan(true)}>▦ Scanner un code-barres en direct</button>
+        )}
         {candidates.length > 1 && (
           <div className="card">
             <div className="muted small">Plusieurs numéros lus — choisis le bon :</div>
@@ -186,6 +232,7 @@ export function AddPart({ nav, currentVehicle, setCurrentVehicle }: Props) {
 
   return (
     <>
+      <Steps current={3} />
       <div className="card">
         <label>Numéro OEM
           <div className="row">
@@ -216,10 +263,32 @@ export function AddPart({ nav, currentVehicle, setCurrentVehicle }: Props) {
       </div>
 
       <div className="card">
+        {/* Même ordre qu'Ovoko : pièce → état A/B/C → véhicule d'origine → prix */}
         <label>Nom de la pièce<input value={name} onChange={(e) => setName(e.target.value)} placeholder="ex. Phare avant gauche" /></label>
+        <ListingFields value={listing} onChange={setListing} section="category" />
 
-        <div className="muted small">Photos {photos.length ? `(${photos.length})` : ""}</div>
-        <PhotoGrid urls={photos.map((p) => p.url)} onAdd={addPhotos} onRemove={removePhoto} />
+        <div className="muted small">État</div>
+        <div className="seg">
+          {(["A", "B", "C", "HS"] as const).map((c) => (
+            <button key={c} type="button" className={condition === c ? "on" : ""} onClick={() => setCondition(c)}>
+              {c === "A" ? "A · Très bon" : c === "B" ? "B · Bon" : c === "C" ? "C · Usé" : "HS"}
+            </button>
+          ))}
+        </div>
+
+        <label>Véhicule d'origine
+          <VehicleSelect value={vehicleId} onChange={(id) => { setVehicleId(id); setCurrentVehicle(id); }} vehicles={vehicles} reload={reload}
+            suggestCode={decoded?.code} onNew={() => setNewVehicle(true)} />
+        </label>
+        {vehicleId && vehicleId === currentVehicle && (
+          <div className="muted small">🔁 Véhicule mémorisé : il sera repris pour les pièces suivantes (changer : onglet Véhicules → Terminer).</div>
+        )}
+        {newVehicle && (
+          <VehicleForm
+            onCancel={() => setNewVehicle(false)}
+            onCreated={(v) => { reload(); setVehicleId(v.id); setCurrentVehicle(v.id); setNewVehicle(false); }}
+          />
+        )}
 
         <div className="row">
           <label>Prix (€)<input inputMode="decimal" value={value} onChange={(e) => setValue(e.target.value)} placeholder="0" /></label>
@@ -232,38 +301,38 @@ export function AddPart({ nav, currentVehicle, setCurrentVehicle }: Props) {
           </label>
         </div>
 
-        <div className="muted small">État</div>
-        <div className="seg">
-          {(["A", "B", "C", "HS"] as const).map((c) => (
-            <button key={c} type="button" className={condition === c ? "on" : ""} onClick={() => setCondition(c)}>
-              {c === "A" ? "A · Très bon" : c === "B" ? "B · Bon" : c === "C" ? "C · Usé" : "HS"}
-            </button>
-          ))}
-        </div>
-
         <label>Emplacement<input value={location} onChange={(e) => setLocation(e.target.value)} placeholder="ex. Étagère 3 - Case B" /></label>
 
-        <label>Véhicule d'origine
-          <VehicleSelect value={vehicleId} onChange={setVehicleId} vehicles={vehicles} reload={reload}
-            suggestCode={decoded?.code} onNew={() => setNewVehicle(true)} />
-        </label>
-        {newVehicle && (
-          <VehicleForm
-            onCancel={() => setNewVehicle(false)}
-            onCreated={(v) => { reload(); setVehicleId(v.id); setCurrentVehicle(v.id); setNewVehicle(false); }}
-          />
-        )}
+        <ListingFields value={listing} onChange={setListing} section="details" />
 
-        <label className="check"><input type="checkbox" checked={onOvoko} onChange={(e) => setOnOvoko(e.target.checked)} /> En ligne sur Ovoko</label>
+        <div className="muted small">Photos {photos.length ? `(${photos.length})` : ""}</div>
+        <PhotoGrid urls={photos.map((p) => p.url)} onAdd={addPhotos} onRemove={removePhoto} />
 
-        <ListingFields value={listing} onChange={setListing} />
+        <label className="check"><input type="checkbox" checked={onOvoko} onChange={(e) => setOnOvoko(e.target.checked)} /> Déjà en ligne sur Ovoko</label>
 
         {err && <div className="notice">{err}</div>}
-        <button className="btn primary huge" onClick={save} disabled={saving || loading}>
+        <button className="btn primary huge" onClick={() => save(false)} disabled={saving || loading}>
           {saving ? "Enregistrement…" : "Mettre en stock"}
         </button>
+        {!onOvoko && (
+          <button className="btn huge ovoko-btn" onClick={() => save(true)} disabled={saving || loading}>
+            Mettre en stock + publier sur Ovoko
+          </button>
+        )}
         <button className="btn" onClick={reset}>Annuler</button>
       </div>
     </>
+  );
+}
+
+// Bandeau d'étapes, comme le dépôt d'annonce Ovoko
+function Steps({ current }: { current: 1 | 2 | 3 }) {
+  const labels = ["Étiquette", "Photos", "Annonce"];
+  return (
+    <div className="steps">
+      {labels.map((l, i) => (
+        <span key={l} className={i + 1 === current ? "on" : i + 1 < current ? "done" : ""}>{i + 1 < current ? "✓" : i + 1}. {l}</span>
+      ))}
+    </div>
   );
 }
