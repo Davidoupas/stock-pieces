@@ -28,6 +28,7 @@ export function AddPart({ nav, currentVehicle, setCurrentVehicle }: Props) {
   const [condition, setCondition] = useState<"A" | "B" | "C" | "HS">("B");
   const [location, setLocation] = useState(() => { try { return localStorage.getItem("lastLocation") ?? ""; } catch { return ""; } });
   const [notes, setNotes] = useState("");
+  const [onOvoko, setOnOvoko] = useState(false);
   // Plusieurs photos : la 1re (souvent l'étiquette) devient la photo principale
   const [photos, setPhotos] = useState<{ file: File; url: string }[]>([]);
   const [vehicleId, setVehicleId] = useState<number | null>(currentVehicle);
@@ -111,7 +112,7 @@ export function AddPart({ nav, currentVehicle, setCurrentVehicle }: Props) {
       const { data, error } = await supabase.from("parts").insert({
         oem_number: oem, name: name.trim(), designed_for: decoded?.designedFor ?? null,
         compatible: lookup?.compatible ?? [], vehicle_id: vehicleId, condition,
-        location: location.trim() || null, value: v, quantity, photo_path, photo_paths, notes: notes.trim() || null,
+        location: location.trim() || null, value: v, quantity, photo_path, photo_paths, on_ovoko: onOvoko, notes: notes.trim() || null,
       }).select("id").single();
       if (error) throw error;
       try { localStorage.setItem("lastLocation", location.trim()); } catch { /* ignore */ }
@@ -245,6 +246,8 @@ export function AddPart({ nav, currentVehicle, setCurrentVehicle }: Props) {
             onCreated={(v) => { reload(); setVehicleId(v.id); setCurrentVehicle(v.id); setNewVehicle(false); }}
           />
         )}
+
+        <label className="check"><input type="checkbox" checked={onOvoko} onChange={(e) => setOnOvoko(e.target.checked)} /> En ligne sur Ovoko</label>
 
         <label>Remarques<textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} placeholder="ex. testé OK, connecteur cassé…" /></label>
 
