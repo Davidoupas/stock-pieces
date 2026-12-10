@@ -1,6 +1,6 @@
 import { Suspense, lazy, useCallback, useEffect, useState } from "react";
 import type { Nav } from "../App";
-import { VehicleForm, useVehicles, vehicleLabel } from "../components/VehiclePicker";
+import { VehicleForm, VehicleSelect, useVehicles } from "../components/VehiclePicker";
 import { decode, euro, isMercedes, type Decoded } from "../lib/oem";
 import { CompatList } from "../components/Compat";
 import { uploadPhoto } from "../lib/photo";
@@ -231,14 +231,8 @@ export function AddPart({ nav, currentVehicle, setCurrentVehicle }: Props) {
         <label>Emplacement<input value={location} onChange={(e) => setLocation(e.target.value)} placeholder="ex. Étagère 3 - Case B" /></label>
 
         <label>Véhicule d'origine
-          <select value={vehicleId ?? ""} onChange={(e) => {
-            if (e.target.value === "new") { setNewVehicle(true); return; }
-            setVehicleId(e.target.value ? Number(e.target.value) : null);
-          }}>
-            <option value="">— Aucun —</option>
-            {vehicles.map((v) => <option key={v.id} value={v.id}>{vehicleLabel(v)}</option>)}
-            <option value="new">+ Nouveau véhicule…</option>
-          </select>
+          <VehicleSelect value={vehicleId} onChange={setVehicleId} vehicles={vehicles} reload={reload}
+            suggestCode={decoded?.code} onNew={() => setNewVehicle(true)} />
         </label>
         {newVehicle && (
           <VehicleForm
