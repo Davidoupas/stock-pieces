@@ -53,6 +53,10 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); bo
 .pill.ok { background: rgba(48,164,108,.15); border: 1px solid rgba(48,164,108,.45); }
 .card > .title, .sell .title { font-weight: 700; font-size: 17px; }
 .sell { border-color: var(--accent); }
+.card.warn { border-color: #e5a83b; background: rgba(229,168,59,.08); text-align: left; width: 100%; color: inherit; }
+.tag { display: inline-block; margin-left: 6px; padding: 1px 6px; border-radius: 6px; font-size: 11px; font-weight: 700; background: #2b6fff22; color: #7aa7ff; vertical-align: middle; }
+.check { flex-direction: row !important; align-items: center; gap: 10px; font-weight: 600; }
+.check input { width: 22px; height: 22px; }
 .notice { background: rgba(229,72,77,.12); border: 1px solid rgba(229,72,77,.4); border-radius: 10px; padding: 10px; font-size: 14px; }
 .ok { background: rgba(62,207,142,.12); border: 1px solid rgba(62,207,142,.4); border-radius: 10px; padding: 10px; }
 .check { font-size: 56px; color: var(--ok); line-height: 1; }
