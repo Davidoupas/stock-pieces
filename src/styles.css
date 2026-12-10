@@ -72,6 +72,9 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); bo
 .kv { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; font-size: 15px; }
 .kv span { color: var(--muted); }
 details summary { cursor: pointer; color: var(--accent); font-weight: 600; }
+.compat-groups { display: grid; gap: 8px; margin-top: 4px; }
+.compat-group { background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; }
+.compat-group .small { margin-top: 2px; }
 .compat { margin: 8px 0 0; padding-left: 18px; font-size: 14px; color: var(--muted); max-height: 240px; overflow: auto; }
 
 .photo-input { cursor: pointer; display: flex; align-items: center; justify-content: center; min-height: 140px; border: 2px dashed var(--line);
