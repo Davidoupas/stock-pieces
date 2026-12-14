@@ -5,7 +5,7 @@ import { CHANNELS, SellForm, type Channel } from "../components/SellForm";
 import { OvokoTodo } from "../components/OvokoTodo";
 import { ovokoLinkAll, ovokoPing, ovokoSetStatus } from "../lib/ovokoApi";
 import { euro, isMercedes, normalize } from "../lib/oem";
-import { supabase, type Part } from "../lib/supabase";
+import { isPatron, supabase, type Part } from "../lib/supabase";
 
 const Scanner = lazy(() => import("../components/Scanner").then((m) => ({ default: m.Scanner })));
 
@@ -175,7 +175,7 @@ export function Sales({ nav }: { nav: Nav }) {
             <div className="price">
               {euro(Number(s.total))}
               {s.quantity > 1 && <span className="muted small">{s.quantity} × {euro(Number(s.price))}</span>}
-              <button className="link small" onClick={() => cancel(s)}>annuler</button>
+              {isPatron() && <button className="link small" onClick={() => cancel(s)}>annuler</button>}
             </div>
           </div>
         ))}
