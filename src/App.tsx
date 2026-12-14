@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
-import { configured, supabase, type Profile } from "./lib/supabase";
+import { configured, session as roleStore, supabase, type Profile } from "./lib/supabase";
 import { Login } from "./pages/Login";
 import { Home } from "./pages/Home";
 import { AddPart } from "./pages/AddPart";
@@ -8,6 +8,7 @@ import { Stock } from "./pages/Stock";
 import { PartDetail } from "./pages/PartDetail";
 import { Vehicles } from "./pages/Vehicles";
 import { Sales } from "./pages/Sales";
+import { Team } from "./pages/Team";
 
 export type View =
   | { name: "home" }
@@ -15,7 +16,8 @@ export type View =
   | { name: "stock"; vehicleId?: number }
   | { name: "part"; id: number }
   | { name: "vehicles" }
-  | { name: "sales" };
+  | { name: "sales" }
+  | { name: "team" };
 
 export type Nav = (v: View) => void;
 
@@ -49,8 +51,12 @@ export default function App() {
 
   useEffect(() => {
     if (!session) { setProfile(null); return; }
-    supabase.from("profiles").select("id, full_name").eq("id", session.user.id).maybeSingle()
-      .then(({ data }) => setProfile(data ?? { id: session.user.id, full_name: session.user.email ?? "" }));
+    supabase.from("profiles").select("id, full_name, role, active").eq("id", session.user.id).maybeSingle()
+      .then(({ data }) => {
+        const p = (data as Profile) ?? { id: session.user.id, full_name: session.user.email ?? "" };
+        roleStore.role = p.role === "patron" ? "patron" : "employe";
+        setProfile(p);
+      });
   }, [session]);
 
   const nav: Nav = (v) => { setView(v); window.scrollTo(0, 0); };
@@ -65,6 +71,16 @@ export default function App() {
   }
   if (!ready) return <div className="page center muted">Chargement…</div>;
   if (!session) return <Login />;
+  if (profile && profile.active === false) {
+    return (
+      <div className="page"><div className="card">
+        <h2>Compte désactivé</h2>
+        <p>Ton accès a été désactivé. Vois avec le patron.</p>
+        <button className="btn" onClick={() => supabase.auth.signOut()}>Déconnexion</button>
+      </div></div>
+    );
+  }
+  if (!profile) return <div className="page center muted">Chargement…</div>;
 
   const tab = view.name === "part" ? "stock" : view.name;
 
@@ -74,6 +90,7 @@ export default function App() {
         <strong>Stock Pièces</strong>
         <span className="who">
           {profile?.full_name}
+          {profile?.role === "patron" && <button className="link" onClick={() => nav({ name: "team" })}>Équipe</button>}
           <button className="link" onClick={() => supabase.auth.signOut()}>Déconnexion</button>
         </span>
       </header>
@@ -84,6 +101,7 @@ export default function App() {
         {view.name === "stock" && <Stock nav={nav} vehicleId={view.vehicleId} />}
         {view.name === "part" && <PartDetail nav={nav} id={view.id} />}
         {view.name === "sales" && <Sales nav={nav} />}
+        {view.name === "team" && profile?.role === "patron" && <Team />}
         {view.name === "vehicles" && <Vehicles nav={nav} currentVehicle={currentVehicle} setCurrentVehicle={setCurrentVehicle} />}
       </main>
 
