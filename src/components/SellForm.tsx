@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { euro } from "../lib/oem";
 import { supabase, type Part } from "../lib/supabase";
+import { ovokoSetStatus } from "../lib/ovokoApi";
 
 export const CHANNELS = { comptoir: "Comptoir", ovoko: "Ovoko", autre: "Autre" } as const;
 export type Channel = keyof typeof CHANNELS;
@@ -25,6 +26,10 @@ export function SellForm({ part, onDone, onCancel }: { part: Part; onDone: (chan
     setBusy(false);
     if (error) { setErr(error.message); return; }
     try { localStorage.setItem("lastChannel", channel); } catch { /* ignore */ }
+    // Vendue au comptoir (tout le stock) alors qu'elle est sur Ovoko → retirée d'Ovoko automatiquement
+    if (part.ovoko_id && channel !== "ovoko" && qty === part.quantity) {
+      try { await ovokoSetStatus(part, "sold"); } catch { /* échec : le rappel « à retirer d'Ovoko » reste affiché */ }
+    }
     navigator.vibrate?.(80);
     onDone(channel);
   };
@@ -41,7 +46,9 @@ export function SellForm({ part, onDone, onCancel }: { part: Part; onDone: (chan
         ))}
       </div>
       {part.on_ovoko && channel !== "ovoko" && (
-        <div className="notice">⚠️ Cette pièce est en ligne sur Ovoko : pense à retirer l'annonce après la vente.</div>
+        <div className="notice">{part.ovoko_id
+          ? "🔄 En ligne sur Ovoko : l'app va essayer de retirer l'annonce automatiquement (sinon, un rappel s'affichera)."
+          : "⚠️ En ligne sur Ovoko (annonce non reliée) : pense à retirer l'annonce après la vente."}</div>
       )}
       <div className="row">
         <label>Prix unitaire (€)<input inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} /></label>
