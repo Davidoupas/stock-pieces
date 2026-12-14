@@ -53,6 +53,8 @@ export function AddPart({ nav, currentVehicle, setCurrentVehicle }: Props) {
   const { vehicles, reload } = useVehicles();
   const [reading, setReading] = useState<string | null>(null);
   const [candidates, setCandidates] = useState<string[]>([]);
+  // Autres numéros lus sur l'étiquette (matériel HW, logiciel SW…) : gardés en « autres codes »
+  const [labelOthers, setLabelOthers] = useState<{ oem: string; role: string }[]>([]);
 
   const addPhotos = (files: File[]) => setPhotos((p) => [...p, ...files.map((file) => ({ file, url: URL.createObjectURL(file) }))]);
   const removePhoto = (i: number) => setPhotos((p) => { URL.revokeObjectURL(p[i].url); return p.filter((_, j) => j !== i); });
@@ -104,11 +106,16 @@ export function AddPart({ nav, currentVehicle, setCurrentVehicle }: Props) {
     setReading("Analyse de la photo…");
     try {
       const { readLabel } = await import("../lib/ocr");
-      const found = await readLabel(f, setReading);
+      const { main, numbers } = await readLabel(f, setReading);
       setReading(null);
-      if (found.length === 1) identify(found[0]);
-      else if (found.length > 1) setCandidates(found);
-      else setReading("Aucun numéro lu sur la photo. Rapproche-toi de l'étiquette, évite les reflets, ou tape le numéro.");
+      if (!main) { setReading("Aucun numéro lu sur la photo. Rapproche-toi de l'étiquette, évite les reflets, ou tape le numéro."); return; }
+      const others = numbers.filter((n) => n.oem !== main);
+      setLabelOthers(others);
+      if (others.length) {
+        const codes = others.map((n) => `${n.oem}${n.role === "HW" || n.role === "SW" ? ` (${n.role})` : ""}`).join(", ");
+        setListing((l) => ({ ...l, other_codes: l.other_codes || codes }));
+      }
+      identify(main);
     } catch {
       setReading("Lecture impossible. Tape le numéro à la main.");
     }
@@ -145,7 +152,7 @@ export function AddPart({ nav, currentVehicle, setCurrentVehicle }: Props) {
   const reset = () => {
     setStep("scan"); setManual(""); setDecoded(null); setLookup(null); setOem(""); setName(""); setValue("");
     setQuantity(1); setCondition("B"); setListing(emptyListing); setPhotos([]); setSavedId(null); setPublishing(false); setErr(null);
-    setReading(null); setCandidates([]);
+    setReading(null); setCandidates([]); setLabelOthers([]);
   };
 
   if (step === "done") {
@@ -171,6 +178,18 @@ export function AddPart({ nav, currentVehicle, setCurrentVehicle }: Props) {
           <div className="title">{loading ? "Identification en cours…" : name || "Pièce à nommer"}</div>
           {!loading && listing.category && <div className="muted small">{listing.category_group} › {listing.category}</div>}
           {decoded?.designedFor && <div className="muted small">Conçue pour : {decoded.designedFor}</div>}
+          {labelOthers.length > 0 && (
+            <div className="small">
+              <span className="muted">Aussi sur l'étiquette (gardés en « autres codes ») : </span>
+              {labelOthers.map((n) => (
+                <button key={n.oem} className="link small mono" title="Utiliser comme numéro principal"
+                  onClick={() => { setLabelOthers((o) => [...o.filter((x) => x.oem !== n.oem), { oem, role: "autre" }]); identify(n.oem); }}>
+                  {n.oem}{n.role === "HW" || n.role === "SW" ? ` (${n.role})` : ""}
+                </button>
+              ))}
+              <div className="muted small">Pas le bon ? Touche un numéro pour l'utiliser à la place.</div>
+            </div>
+          )}
         </div>
         <div className="card">
           <div className="title">Photos de la pièce</div>
