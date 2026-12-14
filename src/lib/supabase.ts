@@ -7,7 +7,11 @@ const key = (import.meta.env.VITE_SUPABASE_ANON_KEY as string) || SUPABASE_PUBLI
 export const configured = Boolean(url && key);
 export const supabase = createClient(url || "https://placeholder.supabase.co", key || "placeholder");
 
-export type Profile = { id: string; full_name: string };
+export type Profile = { id: string; full_name: string; role?: "patron" | "employe"; active?: boolean };
+
+// Rôle de la personne connectée (rempli par App au chargement)
+export const session = { role: "employe" as "patron" | "employe" };
+export const isPatron = () => session.role === "patron";
 export type Vehicle = {
   id: number; brand: string; model: string; year: number | null; mileage: number | null;
   plate: string | null; notes: string | null; created_at: string; created_by: string | null;
