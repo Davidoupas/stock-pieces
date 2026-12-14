@@ -123,12 +123,20 @@ export function PartDetail({ nav, id }: { nav: Nav; id: number }) {
             <span>Statut</span><b>{part.status === "en_stock" ? "En stock" : part.status === "vendu" ? "Vendue" : "Sortie"}</b>
             <span>Ovoko</span>
             <b>
-              {part.on_ovoko ? "En ligne" : "Non"}{" "}
+              {part.on_ovoko ? "En ligne" : "Non"}{part.ovoko_id ? ` · annonce ${part.ovoko_id}` : ""}{" "}
               {part.status === "en_stock" && (
                 <button className="link small" disabled={busy} onClick={() => update({ on_ovoko: !part.on_ovoko })}>
                   {part.on_ovoko ? "retirer" : "marquer en ligne"}
                 </button>
               )}
+              {" "}
+              <button className="link small" disabled={busy} onClick={() => {
+                // N° d'annonce Ovoko : sert à reconnaître la pièce quand Ovoko signale une vente
+                const v = prompt("N° d'annonce Ovoko (visible dans ton portail vendeur Ovoko) :", part.ovoko_id ?? "");
+                if (v === null) return;
+                const id = v.replace(/\D/g, "");
+                update({ ovoko_id: id || null, ...(id ? { on_ovoko: true, ovoko_pending: false } : {}) });
+              }}>{part.ovoko_id ? "changer n°" : "n° d'annonce"}</button>
             </b>
           </div>
           {part.notes && <p>{part.notes}</p>}
