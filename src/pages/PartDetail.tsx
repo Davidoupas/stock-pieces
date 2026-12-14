@@ -9,7 +9,7 @@ import { SellForm } from "../components/SellForm";
 import { OvokoPublish } from "../components/OvokoPublish";
 import { ListingFields, type Listing } from "../components/ListingFields";
 import { markOvokoDone } from "../components/OvokoTodo";
-import { photoUrls, supabase, type Part, type PartEvent } from "../lib/supabase";
+import { isPatron, photoUrls, supabase, type Part, type PartEvent } from "../lib/supabase";
 
 type Ev = PartEvent & { user: { full_name: string } | null };
 
@@ -184,7 +184,7 @@ export function PartDetail({ nav, id }: { nav: Nav; id: number }) {
             <button className="btn" onClick={() => { setEdit(false); setForm(part); }}>Annuler</button>
             <button className="btn primary" disabled={busy} onClick={saveEdit}>Enregistrer</button>
           </div>
-          <button className="btn danger" onClick={remove}>Supprimer la pièce</button>
+          {isPatron() && <button className="btn danger" onClick={remove}>Supprimer la pièce</button>}
         </div>
       )}
       {err && <div className="notice">{err}</div>}
