@@ -61,6 +61,7 @@ const KEYWORDS: [RegExp, string, string][] = [
   [/lève-?vitre|leve-?vitre|mécanisme de vitre/i, "Carrosserie extérieure", "Lève-vitre"], [/serrure/i, "Carrosserie extérieure", "Serrure de porte"],
   [/essuie/i, "Carrosserie extérieure", "Essuie-glace / moteur d'essuie-glace"], [/airbag/i, "Intérieur", "Airbag"], [/siège|siege/i, "Intérieur", "Siège avant"],
   [/volant/i, "Intérieur", "Volant"], [/compteur|combiné/i, "Électricité / électronique", "Compteur / combiné d'instruments"],
+  [/écran|ecran|\bgps\b|display/i, "Électricité / électronique", "Écran / GPS"],
   [/autoradio|multimédia|navigation|comand/i, "Électricité / électronique", "Autoradio / unité multimédia"], [/fusible|\bsam\b/i, "Électricité / électronique", "Boîtier de fusibles / SAM"],
   [/commodo|commutateur/i, "Électricité / électronique", "Commodo / commutateur de colonne"], [/appareil de commande|calculateur|module/i, "Électricité / électronique", "Calculateur / module"],
   [/capteur/i, "Électricité / électronique", "Capteur (autre)"], [/étrier|etrier/i, "Freinage", "Étrier de frein"], [/\babs\b|\besp\b/i, "Freinage", "Groupe ABS / ESP"],
