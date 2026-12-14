@@ -42,11 +42,30 @@ export function Sales({ nav }: { nav: Nav }) {
     if (!t) { setResults(null); return; }
     const oem = normalize(t);
     const { data } = await supabase.from("parts").select("*").eq("status", "en_stock")
-      .or(`oem_number.ilike.%${oem.replace(/[,()%]/g, "")}%,name.ilike.%${t.replace(/[,()%]/g, "")}%`)
+      .or(`oem_number.ilike.%${oem.replace(/[,()%]/g, "")}%,other_codes.ilike.%${oem.replace(/[,()%]/g, "")}%,name.ilike.%${t.replace(/[,()%]/g, "")}%`)
       .order("created_at", { ascending: false }).limit(30);
     const list = (data as Part[]) ?? [];
     setResults(list);
     if (list.length === 1) setSelling(list[0]);
+  };
+
+  // Photo de l'étiquette (même lecture que pour l'ajout) → retrouve la pièce par n'importe quel numéro lu
+  const fromLabelPhoto = async (f: File | null) => {
+    if (!f) return;
+    setHint("Analyse de la photo…"); setResults(null);
+    try {
+      const { readLabel } = await import("../lib/ocr");
+      const { numbers } = await readLabel(f, setHint);
+      if (!numbers.length) { setHint("Aucun numéro lu. Rapproche-toi de l'étiquette, évite les reflets, ou tape le numéro."); return; }
+      const oems = numbers.map((n) => n.oem);
+      const or = oems.flatMap((o) => [`oem_number.eq.${o}`, `other_codes.ilike.%${o}%`]).join(",");
+      const { data } = await supabase.from("parts").select("*").eq("status", "en_stock").or(or)
+        .order("created_at", { ascending: false }).limit(30);
+      const list = (data as Part[]) ?? [];
+      setQ(numbers[0].oem); setResults(list);
+      setHint(list.length ? null : `Numéro lu : ${oems.join(", ")} — aucune pièce en stock avec ce numéro.`);
+      if (list.length === 1) setSelling(list[0]);
+    } catch { setHint("Lecture impossible. Tape le numéro ou le nom."); }
   };
 
   const onScan = useCallback((raw: string) => {
@@ -109,7 +128,14 @@ export function Sales({ nav }: { nav: Nav }) {
               <button className="btn" onClick={() => setScan(false)}>Fermer la caméra</button>
             </>
           ) : (
-            <button className="btn primary big" onClick={() => { setHint(null); setScan(true); }}>📷 Scanner la pièce</button>
+            <>
+              <label className="btn primary big center">
+                📷 Photographier l'étiquette
+                <input type="file" accept="image/*" capture="environment" hidden
+                  onChange={(e) => { fromLabelPhoto(e.target.files?.[0] ?? null); e.target.value = ""; }} />
+              </label>
+              <button className="btn" onClick={() => { setHint(null); setScan(true); }}>▦ Scanner un code-barres en direct</button>
+            </>
           )}
           {hint && <div className="pill">{hint}</div>}
           <form className="row" onSubmit={(e) => { e.preventDefault(); search(q); }}>
