@@ -3,6 +3,7 @@ import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import type { Nav } from "../App";
 import { CHANNELS, SellForm, type Channel } from "../components/SellForm";
 import { OvokoTodo } from "../components/OvokoTodo";
+import { ovokoLinkAll, ovokoPing, ovokoSetStatus } from "../lib/ovokoApi";
 import { euro, isMercedes, normalize } from "../lib/oem";
 import { supabase, type Part } from "../lib/supabase";
 
@@ -11,7 +12,7 @@ const Scanner = lazy(() => import("../components/Scanner").then((m) => ({ defaul
 type Sale = {
   id: number; part_id: number; quantity: number; price: number; total: number; channel: Channel;
   note: string | null; sold_at: string;
-  part: { name: string; oem_number: string } | null;
+  part: { name: string; oem_number: string; ovoko_id: string | null; on_ovoko: boolean } | null;
   seller: { full_name: string } | null;
 };
 
@@ -29,7 +30,7 @@ export function Sales({ nav }: { nav: Nav }) {
 
   const loadSales = async () => {
     const { data } = await supabase.from("sales")
-      .select("*, part:parts(name, oem_number), seller:profiles!sold_by(full_name)")
+      .select("*, part:parts(name, oem_number, ovoko_id, on_ovoko), seller:profiles!sold_by(full_name)")
       .gte("sold_at", startOfMonth().toISOString())
       .order("sold_at", { ascending: false });
     setSales((data as Sale[]) ?? []);
@@ -68,7 +69,12 @@ export function Sales({ nav }: { nav: Nav }) {
   const cancel = async (s: Sale) => {
     if (!confirm(`Annuler la vente de « ${s.part?.name} » ? La pièce revient en stock.`)) return;
     const { error } = await supabase.rpc("cancel_sale", { p_sale: s.id });
-    if (error) alert(error.message); else loadSales();
+    if (error) { alert(error.message); return; }
+    // Vente comptoir annulée → l'annonce Ovoko retirée est remise en vente
+    if (s.channel !== "ovoko" && s.part?.ovoko_id && !s.part.on_ovoko) {
+      try { await ovokoSetStatus({ id: s.part_id, ovoko_id: s.part.ovoko_id }, "in_stock"); } catch { /* à remettre à la main */ }
+    }
+    loadSales();
   };
 
   const today = sales.filter((s) => new Date(s.sold_at) >= startOfDay());
@@ -88,6 +94,7 @@ export function Sales({ nav }: { nav: Nav }) {
         <div className="muted small center">{byChannel.map((x) => `${CHANNELS[x.c]} : ${euro(sum(x.l))}`).join("  ·  ")}</div>
       )}
 
+      <OvokoBox />
       {done && <div className="pill ok">✅ {done}</div>}
       <OvokoTodo key={todoKey} nav={nav} />
 
@@ -148,5 +155,37 @@ export function Sales({ nav }: { nav: Nav }) {
         ))}
       </div>
     </>
+  );
+}
+
+// Connexion Ovoko : état + relier les pièces du stock à leurs annonces (par numéro OEM)
+function OvokoBox() {
+  const [state, setState] = useState<string>("Vérification de la connexion Ovoko…");
+  const [ok, setOk] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [hook, setHook] = useState("");
+  useEffect(() => {
+    ovokoPing().then((r) => { setOk(true); setHook(r.webhook); setState(`Ovoko connecté${r.total != null ? ` · ${r.total} annonces` : ""}`); })
+      .catch(() => setState("Ventes Ovoko → stock : actif (pièces avec n° d'annonce). Retrait auto d'Ovoko : en attente des accès API Ovoko."));
+  }, []);
+  const link = async () => {
+    setBusy(true); setState("Recherche de tes annonces Ovoko pour chaque pièce du stock…");
+    try {
+      const r = await ovokoLinkAll();
+      setState(`${r.linked} pièce(s) reliée(s) à leur annonce sur ${r.checked} vérifiée(s)` + (r.doubt.length ? ` · ${r.doubt.length} avec plusieurs annonces possibles (à relier à la main)` : ""));
+    } catch (e) { setState("Erreur : " + (e as Error).message); }
+    setBusy(false);
+  };
+  return (
+    <div className="card">
+      <div className="row between"><b>🔗 Ovoko</b>{ok && <button className="btn" disabled={busy} onClick={link}>Relier le stock</button>}</div>
+      <div className="muted small">{state}</div>
+      {hook && (
+        <details>
+          <summary className="small muted">Adresse webhook à donner à Ovoko (ventes Ovoko → stock automatique)</summary>
+          <div className="row"><input readOnly value={hook} className="mono small" /><button className="btn" style={{ flex: "none" }} onClick={() => navigator.clipboard.writeText(hook)}>Copier</button></div>
+        </details>
+      )}
+    </div>
   );
 }
